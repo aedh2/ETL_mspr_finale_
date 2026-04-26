@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { paginate } from '../../common/pagination/paginate.util';
+import { buildOrderBy } from '../../common/pagination/sort.util';
 import { PrismaService } from '../../common/prisma/prisma.service';
+
+const SEANCE_SORT = ['dateSeance', 'caloriesBruleesTotal', 'dureeSeanceMin', 'typeEntrainement'] as const;
 import { ListSeancesQueryDto } from './dto/list-seances.query.dto';
 import {
   SeanceExerciceResponse,
@@ -23,9 +26,7 @@ export class SeancesService {
         ? { caloriesBruleesTotal: { gte: q.caloriesMin, lte: q.caloriesMax } }
         : {}),
     };
-    const orderBy: Prisma.SeanceEntrainementOrderByWithRelationInput = q.sortBy
-      ? { [q.sortBy]: q.sortOrder }
-      : { dateSeance: 'desc' };
+    const orderBy = buildOrderBy(SEANCE_SORT, 'dateSeance', q.sortBy, q.sortOrder);
 
     const result = await paginate(this.prisma.seanceEntrainement, this.prisma, {
       where,

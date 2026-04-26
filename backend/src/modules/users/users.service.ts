@@ -1,10 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { paginate } from '../../common/pagination/paginate.util';
+import { buildOrderBy } from '../../common/pagination/sort.util';
 import { PrismaService } from '../../common/prisma/prisma.service';
+
+import { UpdateProfileDto } from '../profil/dto/update-profile.dto';
 import { mapProfil } from '../profil/mappers/profil.mapper';
 import { ListUsersQueryDto } from './dto/list-users.query.dto';
 import { PatchStatutDto } from './dto/patch-statut.dto';
+
+const USER_SORT = ['creeLe', 'email', 'nomUtilisateur', 'role', 'statut'] as const;
 
 @Injectable()
 export class UsersService {
@@ -24,9 +29,7 @@ export class UsersService {
         ],
       }),
     };
-    const orderBy: Prisma.UtilisateurOrderByWithRelationInput = q.sortBy
-      ? { [q.sortBy]: q.sortOrder }
-      : { creeLe: 'desc' };
+    const orderBy = buildOrderBy(USER_SORT, 'creeLe', q.sortBy, q.sortOrder);
 
     const result = await paginate(this.prisma.utilisateur, this.prisma, {
       where,
@@ -86,6 +89,15 @@ export class UsersService {
     const updated = await this.prisma.utilisateur.update({
       where: { utilisateurId: id },
       data: { statut: dto.statut },
+      include: { organisation: true },
+    });
+    return mapProfil(updated);
+  }
+
+  async update(id: number, dto: UpdateProfileDto) {
+    const updated = await this.prisma.utilisateur.update({
+      where: { utilisateurId: id },
+      data: dto,
       include: { organisation: true },
     });
     return mapProfil(updated);

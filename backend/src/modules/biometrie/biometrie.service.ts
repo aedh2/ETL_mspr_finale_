@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { paginate } from '../../common/pagination/paginate.util';
+import { buildOrderBy } from '../../common/pagination/sort.util';
 import { PrismaService } from '../../common/prisma/prisma.service';
+
+const BIOMETRIE_SORT = ['mesureLe', 'poidsKg', 'imc', 'bpmRepos'] as const;
 import { ListBiometrieQueryDto } from './dto/list-biometrie.query.dto';
 import { BiometrieMetric } from './dto/charts.query.dto';
 import { BiometrieResponse, mapBiometrie } from './mappers/biometrie.mapper';
@@ -20,9 +23,7 @@ export class BiometrieService {
         ? { mesureLe: { gte: q.dateFrom, lte: q.dateTo } }
         : {}),
     };
-    const orderBy: Prisma.MesureBiometriqueOrderByWithRelationInput = q.sortBy
-      ? { [q.sortBy]: q.sortOrder }
-      : { mesureLe: 'desc' };
+    const orderBy = buildOrderBy(BIOMETRIE_SORT, 'mesureLe', q.sortBy, q.sortOrder);
 
     const result = await paginate(this.prisma.mesureBiometrique, this.prisma, {
       where,

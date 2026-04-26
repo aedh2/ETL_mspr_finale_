@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { paginate } from '../../common/pagination/paginate.util';
+import { buildOrderBy } from '../../common/pagination/sort.util';
 import { PrismaService } from '../../common/prisma/prisma.service';
+
+const SOMMEIL_SORT = ['mesureLe', 'dureeSommeilH', 'qualiteSommeilScore', 'stressScore'] as const;
 import { SommeilMetric } from './dto/charts.query.dto';
 import { ListSommeilQueryDto } from './dto/list-sommeil.query.dto';
 import { SommeilResponse, mapSommeil } from './mappers/sommeil.mapper';
@@ -17,9 +20,7 @@ export class SommeilService {
         ? { mesureLe: { gte: q.dateFrom, lte: q.dateTo } }
         : {}),
     };
-    const orderBy: Prisma.MesureSommeilSanteOrderByWithRelationInput = q.sortBy
-      ? { [q.sortBy]: q.sortOrder }
-      : { mesureLe: 'desc' };
+    const orderBy = buildOrderBy(SOMMEIL_SORT, 'mesureLe', q.sortBy, q.sortOrder);
 
     const result = await paginate(this.prisma.mesureSommeilSante, this.prisma, {
       where,

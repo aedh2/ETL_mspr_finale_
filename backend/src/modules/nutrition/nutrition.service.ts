@@ -1,7 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { paginate } from '../../common/pagination/paginate.util';
+import { buildOrderBy } from '../../common/pagination/sort.util';
 import { PrismaService } from '../../common/prisma/prisma.service';
+
+const PLAT_SORT = ['consommeLe', 'caloriesTotalesKcal', 'typeRepas'] as const;
+const JOURNAL_SORT = ['consommeLe', 'caloriesKcal', 'typeRepas'] as const;
 import { NutritionMetric } from './dto/charts.query.dto';
 import { ListJournalQueryDto, ListPlatsQueryDto } from './dto/list-plats.query.dto';
 import {
@@ -22,9 +26,7 @@ export class NutritionService {
       ...(q.dateFrom || q.dateTo ? { consommeLe: { gte: q.dateFrom, lte: q.dateTo } } : {}),
       ...(q.typeRepas ? { typeRepas: q.typeRepas } : {}),
     };
-    const orderBy: Prisma.PlatOrderByWithRelationInput = q.sortBy
-      ? { [q.sortBy]: q.sortOrder }
-      : { consommeLe: 'desc' };
+    const orderBy = buildOrderBy(PLAT_SORT, 'consommeLe', q.sortBy, q.sortOrder);
 
     const result = await paginate(this.prisma.plat, this.prisma, {
       where,
@@ -62,9 +64,7 @@ export class NutritionService {
       ...(q.dateFrom || q.dateTo ? { consommeLe: { gte: q.dateFrom, lte: q.dateTo } } : {}),
       ...(q.typeRepas ? { typeRepas: q.typeRepas } : {}),
     };
-    const orderBy: Prisma.JournalAlimentaireOrderByWithRelationInput = q.sortBy
-      ? { [q.sortBy]: q.sortOrder }
-      : { consommeLe: 'desc' };
+    const orderBy = buildOrderBy(JOURNAL_SORT, 'consommeLe', q.sortBy, q.sortOrder);
 
     const result = await paginate(this.prisma.journalAlimentaire, this.prisma, {
       where,

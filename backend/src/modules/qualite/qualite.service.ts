@@ -1,9 +1,20 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { paginate } from '../../common/pagination/paginate.util';
+import { buildOrderBy } from '../../common/pagination/sort.util';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import {
+  ControleResponse,
+  RegleResponse,
+  mapControle,
+  mapExecution,
+  mapLot,
+  mapRegle,
+} from '../etl/mappers/etl.mapper';
 import { QualiteMetric } from './dto/charts.query.dto';
 import { ListControlesQueryDto } from './dto/list-controles.query.dto';
+
+const CTRL_SORT = ['creeLe', 'niveau', 'decisionFinale', 'entite'] as const;
 
 @Injectable()
 export class QualiteService {
@@ -20,25 +31,28 @@ export class QualiteService {
       ...(q.regleId && { regleId: q.regleId }),
       ...(q.dateFrom || q.dateTo ? { creeLe: { gte: q.dateFrom, lte: q.dateTo } } : {}),
     };
-    const orderBy: Prisma.ControleQualiteDonneeOrderByWithRelationInput = q.sortBy
-      ? { [q.sortBy]: q.sortOrder }
-      : { creeLe: 'desc' };
-    return paginate(this.prisma.controleQualiteDonnee, this.prisma, {
+    const orderBy = buildOrderBy(CTRL_SORT, 'creeLe', q.sortBy, q.sortOrder);
+    const result = await paginate(this.prisma.controleQualiteDonnee, this.prisma, {
       where,
       orderBy,
       page: q.page,
       pageSize: q.pageSize,
       include: { regle: true, lot: true, execution: { include: { source: true } } },
     });
+    return { data: result.data.map((c: any) => mapControle(c)), total: result.total };
   }
 
-  async controleById(id: number) {
+  async controleById(id: number): Promise<ControleResponse & { lot: ReturnType<typeof mapLot> | null; execution: ReturnType<typeof mapExecution> | null }> {
     const c = await this.prisma.controleQualiteDonnee.findUnique({
       where: { controleId: id },
-      include: { regle: true, lot: true, execution: { include: { source: true } } },
+      include: { regle: true, lot: { include: { execution: { include: { source: true } } } }, execution: { include: { source: true } } },
     });
     if (!c) throw new NotFoundException(`Contrôle ${id} introuvable`);
-    return c;
+    return {
+      ...mapControle(c),
+      lot: c.lot ? mapLot(c.lot) : null,
+      execution: c.execution ? mapExecution(c.execution) : null,
+    };
   }
 
   async kpis() {
@@ -129,17 +143,24 @@ export class QualiteService {
   }
 
   // ---- Règles qualité (CRUD léger) ----------------------------------
-  async listRegles() {
-    return this.prisma.regleQualite.findMany({ orderBy: [{ entite: 'asc' }, { codeRegle: 'asc' }] });
+  async listRegles(): Promise<RegleResponse[]> {
+    const items = await this.prisma.regleQualite.findMany({
+      orderBy: [{ entite: 'asc' }, { codeRegle: 'asc' }],
+    });
+    return items.map(mapRegle);
   }
 
-  async regleById(id: number) {
+  async regleById(id: number): Promise<RegleResponse> {
     const r = await this.prisma.regleQualite.findUnique({ where: { regleId: id } });
     if (!r) throw new NotFoundException(`Règle ${id} introuvable`);
-    return r;
+    return mapRegle(r);
   }
 
-  async toggleRegle(id: number, actif: boolean) {
-    return this.prisma.regleQualite.update({ where: { regleId: id }, data: { actif } });
+  async toggleRegle(id: number, actif: boolean): Promise<RegleResponse> {
+    const updated = await this.prisma.regleQualite.update({
+      where: { regleId: id },
+      data: { actif },
+    });
+    return mapRegle(updated);
   }
 }

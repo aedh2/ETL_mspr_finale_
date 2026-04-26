@@ -1,8 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { paginate } from '../../common/pagination/paginate.util';
+import { buildOrderBy } from '../../common/pagination/sort.util';
 import { PrismaService } from '../../common/prisma/prisma.service';
+
+const EXERCICE_SORT = ['nom', 'externalId', 'bodyPartPrincipale', 'equipementPrincipal'] as const;
 import { ListExercicesQueryDto } from './dto/list-exercices.query.dto';
+import { UpdateExerciceDto } from './dto/update-exercice.dto';
 import {
   ExerciceDetailResponse,
   ExerciceResponse,
@@ -21,9 +25,7 @@ export class ExercicesService {
       ...(q.equipement && { equipementPrincipal: q.equipement }),
       ...(q.muscle && { muscleCiblePrincipal: q.muscle }),
     };
-    const orderBy: Prisma.ExerciceOrderByWithRelationInput = q.sortBy
-      ? { [q.sortBy]: q.sortOrder }
-      : { nom: 'asc' };
+    const orderBy = buildOrderBy(EXERCICE_SORT, 'nom', q.sortBy, q.sortOrder);
 
     const result = await paginate(this.prisma.exercice, this.prisma, {
       where,
@@ -38,6 +40,14 @@ export class ExercicesService {
     const e = await this.prisma.exercice.findUnique({ where: { exerciceId: id } });
     if (!e) throw new NotFoundException(`Exercice ${id} introuvable`);
     return mapExerciceDetail(e);
+  }
+
+  async update(id: number, dto: UpdateExerciceDto): Promise<ExerciceResponse> {
+    const updated = await this.prisma.exercice.update({
+      where: { exerciceId: id },
+      data: dto,
+    });
+    return mapExercice(updated);
   }
 
   async filters(): Promise<{ bodyParts: string[]; equipements: string[]; muscles: string[] }> {

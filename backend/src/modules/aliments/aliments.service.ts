@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { paginate } from '../../common/pagination/paginate.util';
+import { buildOrderBy } from '../../common/pagination/sort.util';
 import { PrismaService } from '../../common/prisma/prisma.service';
+
+const ALIMENT_SORT = ['nom', 'categorie', 'caloriesKcal', 'proteinesG'] as const;
 import { ListAlimentsQueryDto } from './dto/list-aliments.query.dto';
 import { CreateAlimentDto, UpdateAlimentDto } from './dto/upsert-aliment.dto';
 import { AlimentResponse, mapAliment } from './mappers/aliment.mapper';
@@ -15,9 +18,7 @@ export class AlimentsService {
       ...(q.search && { nom: { contains: q.search } }),
       ...(q.categorie && { categorie: q.categorie }),
     };
-    const orderBy: Prisma.AlimentOrderByWithRelationInput = q.sortBy
-      ? { [q.sortBy]: q.sortOrder }
-      : { nom: 'asc' };
+    const orderBy = buildOrderBy(ALIMENT_SORT, 'nom', q.sortBy, q.sortOrder);
 
     const result = await paginate(this.prisma.aliment, this.prisma, {
       where,

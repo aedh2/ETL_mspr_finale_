@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/auth/roles.decorator';
 import { ADMIN_ROLES } from '../../common/types/role.enum';
+import { UpdateProfileDto } from '../profil/dto/update-profile.dto';
 import { ListUsersQueryDto } from './dto/list-users.query.dto';
 import { PatchStatutDto } from './dto/patch-statut.dto';
 import { UsersService } from './users.service';
@@ -32,5 +33,11 @@ export class UsersController {
   @Patch(':id/statut')
   patchStatut(@Param('id', ParseIntPipe) id: number, @Body() dto: PatchStatutDto) {
     return this.svc.patchStatut(id, dto);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: "Mise à jour du profil d'un utilisateur (admin)" })
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateProfileDto) {
+    return this.svc.update(id, dto);
   }
 }

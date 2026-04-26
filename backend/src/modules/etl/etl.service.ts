@@ -1,18 +1,34 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { paginate } from '../../common/pagination/paginate.util';
+import { buildOrderBy } from '../../common/pagination/sort.util';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CompareQueryDto } from './dto/compare.query.dto';
 import { ListExecutionsQueryDto } from './dto/list-executions.query.dto';
 import { ListLotsQueryDto } from './dto/list-lots.query.dto';
 import { PatchLotStatutDto } from './dto/patch-lot-statut.dto';
+import {
+  ControleResponse,
+  ExecutionResponse,
+  LotResponse,
+  RawResponse,
+  StagingResponse,
+  mapControle,
+  mapExecution,
+  mapLot,
+  mapRaw,
+  mapStaging,
+} from './mappers/etl.mapper';
+
+const EXEC_SORT = ['demarreLe', 'termineLe', 'statut', 'tauxQualite'] as const;
+const LOT_SORT = ['creeLe', 'statut', 'valideLe'] as const;
 
 @Injectable()
 export class EtlService {
   constructor(private readonly prisma: PrismaService) {}
 
   // ---- Executions ---------------------------------------------------
-  async listExecutions(q: ListExecutionsQueryDto) {
+  async listExecutions(q: ListExecutionsQueryDto): Promise<{ data: ExecutionResponse[]; total: number }> {
     const where: Prisma.ExecutionEtlWhereInput = {
       ...(q.statut && { statut: q.statut }),
       ...(q.sourceId && { sourceId: q.sourceId }),
@@ -20,63 +36,63 @@ export class EtlService {
         ? { demarreLe: { gte: q.dateFrom, lte: q.dateTo } }
         : {}),
     };
-    const orderBy: Prisma.ExecutionEtlOrderByWithRelationInput = q.sortBy
-      ? { [q.sortBy]: q.sortOrder }
-      : { demarreLe: 'desc' };
-    return paginate(this.prisma.executionEtl, this.prisma, {
+    const orderBy = buildOrderBy(EXEC_SORT, 'demarreLe', q.sortBy, q.sortOrder);
+    const result = await paginate(this.prisma.executionEtl, this.prisma, {
       where,
       orderBy,
       page: q.page,
       pageSize: q.pageSize,
       include: { source: true },
     });
+    return { data: result.data.map((e: any) => mapExecution(e)), total: result.total };
   }
 
-  async executionById(id: number) {
+  async executionById(id: number): Promise<ExecutionResponse & { lots: LotResponse[] }> {
     const e = await this.prisma.executionEtl.findUnique({
       where: { executionId: id },
       include: { source: true, lots: true },
     });
     if (!e) throw new NotFoundException(`Exécution ETL ${id} introuvable`);
-    return e;
+    return { ...mapExecution(e), lots: e.lots.map((l) => mapLot(l)) };
   }
 
   // ---- Lots ---------------------------------------------------------
-  async listLots(q: ListLotsQueryDto) {
+  async listLots(q: ListLotsQueryDto): Promise<{ data: LotResponse[]; total: number }> {
     const where: Prisma.LotDonneesWhereInput = {
       ...(q.statut && { statut: q.statut }),
       ...(q.executionId && { executionId: q.executionId }),
     };
-    const orderBy: Prisma.LotDonneesOrderByWithRelationInput = q.sortBy
-      ? { [q.sortBy]: q.sortOrder }
-      : { creeLe: 'desc' };
-    return paginate(this.prisma.lotDonnees, this.prisma, {
+    const orderBy = buildOrderBy(LOT_SORT, 'creeLe', q.sortBy, q.sortOrder);
+    const result = await paginate(this.prisma.lotDonnees, this.prisma, {
       where,
       orderBy,
       page: q.page,
       pageSize: q.pageSize,
       include: { execution: { include: { source: true } } },
     });
+    return { data: result.data.map((l: any) => mapLot(l)), total: result.total };
   }
 
-  async lotById(id: number) {
+  async lotById(id: number): Promise<LotResponse> {
     const l = await this.prisma.lotDonnees.findUnique({
       where: { lotId: id },
       include: { execution: { include: { source: true } } },
     });
     if (!l) throw new NotFoundException(`Lot ${id} introuvable`);
-    return l;
+    return mapLot(l);
   }
 
-  async patchLotStatut(id: number, dto: PatchLotStatutDto) {
-    return this.prisma.lotDonnees.update({
+  async patchLotStatut(id: number, dto: PatchLotStatutDto): Promise<LotResponse> {
+    const updated = await this.prisma.lotDonnees.update({
       where: { lotId: id },
       data: {
         statut: dto.statut,
         commentaireValidation: dto.commentaire,
         valideLe: ['VALIDE', 'REJETE'].includes(dto.statut) ? new Date() : null,
       },
+      include: { execution: { include: { source: true } } },
     });
+    return mapLot(updated);
   }
 
   // ---- Sous-vues d'un lot -------------------------------------------
@@ -90,39 +106,49 @@ export class EtlService {
         where: { lotId: id, niveau: { in: ['ERREUR', 'BLOQUANT'] } },
       }),
     ]);
-    return { lot, compteurs: { raw: nbRaw, staging: nbStaging, controles: nbControles, controlesErreur: nbControlesErreur } };
+    return {
+      lot,
+      compteurs: {
+        raw: nbRaw,
+        staging: nbStaging,
+        controles: nbControles,
+        controlesErreur: nbControlesErreur,
+      },
+    };
   }
 
-  async lotRaw(id: number, page: number, pageSize: number) {
-    return paginate(this.prisma.enregistrementBrut, this.prisma, {
+  async lotRaw(id: number, page: number, pageSize: number): Promise<{ data: RawResponse[]; total: number }> {
+    const result = await paginate(this.prisma.enregistrementBrut, this.prisma, {
       where: { lotId: id },
       orderBy: { creeLe: 'asc' },
       page,
       pageSize,
     });
+    return { data: result.data.map(mapRaw), total: result.total };
   }
 
-  async lotStaging(id: number, page: number, pageSize: number) {
-    return paginate(this.prisma.stgImport, this.prisma, {
+  async lotStaging(id: number, page: number, pageSize: number): Promise<{ data: StagingResponse[]; total: number }> {
+    const result = await paginate(this.prisma.stgImport, this.prisma, {
       where: { lotId: id },
       orderBy: { creeLe: 'asc' },
       page,
       pageSize,
     });
+    return { data: result.data.map(mapStaging), total: result.total };
   }
 
-  async lotControles(id: number, page: number, pageSize: number) {
-    return paginate(this.prisma.controleQualiteDonnee, this.prisma, {
+  async lotControles(id: number, page: number, pageSize: number): Promise<{ data: ControleResponse[]; total: number }> {
+    const result = await paginate(this.prisma.controleQualiteDonnee, this.prisma, {
       where: { lotId: id },
       orderBy: { creeLe: 'desc' },
       page,
       pageSize,
       include: { regle: true },
     });
+    return { data: result.data.map((c: any) => mapControle(c)), total: result.total };
   }
 
   async lotImpacts(id: number) {
-    // Compte des entités impactées par lot (groupBy sur stg_import.entite)
     const grouped = await this.prisma.stgImport.groupBy({
       by: ['entite', 'statutValidation'],
       where: { lotId: id },
@@ -156,34 +182,29 @@ export class EtlService {
     const brutByRef = new Map(bruts.map((b) => [b.refExterne, b]));
     const controles = await this.prisma.controleQualiteDonnee.findMany({
       where: { lotId: q.lotId, entite: q.entite, refExterne: { in: refs } },
+      include: { regle: true },
     });
-    const ctrlByRef = new Map<string, typeof controles>();
+    const ctrlByRef = new Map<string, ControleResponse[]>();
     for (const c of controles) {
       const key = c.refExterne ?? '';
       const arr = ctrlByRef.get(key) ?? [];
-      arr.push(c);
+      arr.push(mapControle(c));
       ctrlByRef.set(key, arr);
     }
 
     return {
-      items: stagings.map((s) => ({
-        refExterne: s.refExterne,
-        statutValidation: s.statutValidation,
-        codeRejetPotentiel: s.codeRejetPotentiel,
-        sourcePayload: tryJson(s.sourcePayloadJson),
-        normalisePayload: tryJson(s.payloadNormaliseJson),
-        brutPayload: tryJson(brutByRef.get(s.refExterne ?? '')?.payloadJson ?? null),
-        controles: ctrlByRef.get(s.refExterne ?? '') ?? [],
-      })),
+      items: stagings.map((s) => {
+        const stg = mapStaging(s);
+        const brut = brutByRef.get(s.refExterne ?? '');
+        return {
+          refExterne: stg.refExterne,
+          statutValidation: stg.statutValidation,
+          codeRejetPotentiel: stg.codeRejetPotentiel,
+          brut: brut ? mapRaw(brut) : null,
+          staging: stg,
+          controles: ctrlByRef.get(s.refExterne ?? '') ?? [],
+        };
+      }),
     };
-  }
-}
-
-function tryJson(value: string | null | undefined): unknown {
-  if (!value) return null;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
   }
 }
