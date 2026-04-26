@@ -9,7 +9,9 @@ import { BiometrieModule } from './modules/biometrie/biometrie.module';
 import { ExercicesModule } from './modules/exercices/exercices.module';
 import { ObjectifsModule } from './modules/objectifs/objectifs.module';
 import { PhotosModule } from './modules/photos/photos.module';
+import { NutritionModule } from './modules/nutrition/nutrition.module';
 import { ProfilModule } from './modules/profil/profil.module';
+import { SeancesModule } from './modules/seances/seances.module';
 import { SommeilModule } from './modules/sommeil/sommeil.module';
 
 @Module({
@@ -35,6 +37,8 @@ import { SommeilModule } from './modules/sommeil/sommeil.module';
     BiometrieModule,
     SommeilModule,
     PhotosModule,
+    SeancesModule,
+    NutritionModule,
   ],
 })
 export class AppModule implements NestModule {
