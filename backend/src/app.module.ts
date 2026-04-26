@@ -5,7 +5,12 @@ import { FakeAuthMiddleware } from './common/auth/fake-auth.middleware';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { validateEnv } from './config/env.schema';
 import { AlimentsModule } from './modules/aliments/aliments.module';
+import { BiometrieModule } from './modules/biometrie/biometrie.module';
 import { ExercicesModule } from './modules/exercices/exercices.module';
+import { ObjectifsModule } from './modules/objectifs/objectifs.module';
+import { PhotosModule } from './modules/photos/photos.module';
+import { ProfilModule } from './modules/profil/profil.module';
+import { SommeilModule } from './modules/sommeil/sommeil.module';
 
 @Module({
   imports: [
@@ -25,6 +30,11 @@ import { ExercicesModule } from './modules/exercices/exercices.module';
     PrismaModule,
     ExercicesModule,
     AlimentsModule,
+    ProfilModule,
+    ObjectifsModule,
+    BiometrieModule,
+    SommeilModule,
+    PhotosModule,
   ],
 })
 export class AppModule implements NestModule {
