@@ -1,0 +1,77 @@
+- generic [active] [ref=e1]:
+  - alert [ref=e2]
+  - generic [ref=e3]:
+    - complementary [ref=e4]:
+      - generic [ref=e5]:
+        - img [ref=e6]
+        - generic [ref=e9]:
+          - strong [ref=e10]: HealthAI
+          - generic [ref=e11]: Coaching
+      - navigation [ref=e12]:
+        - link "Mon tableau de bord" [ref=e13] [cursor=pointer]:
+          - /url: /me/dashboard
+          - img [ref=e14]
+          - generic [ref=e16]: Mon tableau de bord
+        - link "Profil" [ref=e17] [cursor=pointer]:
+          - /url: /me/profile
+          - img [ref=e18]
+          - generic [ref=e22]: Profil
+        - link "Objectifs" [ref=e23] [cursor=pointer]:
+          - /url: /me/objectifs
+          - img [ref=e24]
+          - generic [ref=e26]: Objectifs
+        - link "Biometrie" [ref=e27] [cursor=pointer]:
+          - /url: /me/mesures-biometriques
+          - img [ref=e28]
+          - generic [ref=e31]: Biometrie
+        - link "Sommeil" [ref=e32] [cursor=pointer]:
+          - /url: /me/sommeil
+          - img [ref=e33]
+          - generic [ref=e35]: Sommeil
+        - link "Seances" [ref=e36] [cursor=pointer]:
+          - /url: /me/seances
+          - img [ref=e37]
+          - generic [ref=e39]: Seances
+        - link "Exercices" [ref=e40] [cursor=pointer]:
+          - /url: /me/exercices
+          - img [ref=e41]
+          - generic [ref=e47]: Exercices
+        - link "Journal alimentaire" [ref=e48] [cursor=pointer]:
+          - /url: /me/journal-alimentaire
+          - img [ref=e49]
+          - generic [ref=e54]: Journal alimentaire
+        - link "Plats" [ref=e55] [cursor=pointer]:
+          - /url: /me/nutrition
+          - img [ref=e56]
+          - generic [ref=e61]: Plats
+        - link "Aliments" [ref=e62] [cursor=pointer]:
+          - /url: /me/aliments
+          - img [ref=e63]
+          - generic [ref=e66]: Aliments
+        - link "Photos" [ref=e67] [cursor=pointer]:
+          - /url: /me/photos
+          - img [ref=e68]
+          - generic [ref=e71]: Photos
+    - main [ref=e72]:
+      - generic [ref=e73]:
+        - generic [ref=e74]:
+          - text: UTILISATEUR
+          - heading "Sami" [level=1] [ref=e75]
+        - button "Deconnexion" [ref=e76] [cursor=pointer]:
+          - img [ref=e77]
+          - text: Deconnexion
+      - navigation "Fil d'Ariane" [ref=e80]:
+        - list [ref=e81]:
+          - listitem [ref=e82]:
+            - link "Espace personnel" [ref=e83] [cursor=pointer]:
+              - /url: /me
+            - img [ref=e84]
+          - listitem [ref=e86]:
+            - generic [ref=e87]: Nutrition
+      - generic [ref=e88]:
+        - generic [ref=e90]:
+          - text: Nutrition
+          - heading "Plats" [level=2] [ref=e91]
+        - generic [ref=e92]:
+          - img [ref=e93]
+          - generic [ref=e95]: Chargement des donnees...

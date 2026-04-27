@@ -1,0 +1,41 @@
+- generic [active] [ref=e1]:
+  - alert [ref=e2]
+  - generic [ref=e3]:
+    - complementary [ref=e4]:
+      - generic [ref=e5]:
+        - img [ref=e6]
+        - generic [ref=e9]:
+          - strong [ref=e10]: HealthAI
+          - generic [ref=e11]: Coaching
+      - navigation [ref=e12]:
+        - link "Dashboard admin" [ref=e13] [cursor=pointer]:
+          - /url: /admin/dashboard
+          - img [ref=e14]
+          - generic [ref=e16]: Dashboard admin
+        - link "Utilisateurs" [ref=e17] [cursor=pointer]:
+          - /url: /admin/utilisateurs
+          - img [ref=e18]
+          - generic [ref=e23]: Utilisateurs
+        - link "Executions ETL" [ref=e24] [cursor=pointer]:
+          - /url: /admin/executions-etl
+          - img [ref=e25]
+          - generic [ref=e30]: Executions ETL
+        - link "Controles qualite" [ref=e31] [cursor=pointer]:
+          - /url: /admin/controles-qualite
+          - img [ref=e32]
+          - generic [ref=e36]: Controles qualite
+        - link "Organisations" [ref=e37] [cursor=pointer]:
+          - /url: /super-admin/organisations
+          - img [ref=e38]
+          - generic [ref=e42]: Organisations
+    - main [ref=e43]:
+      - generic [ref=e44]:
+        - generic [ref=e45]:
+          - text: SUPER_ADMIN
+          - heading "Paul" [level=1] [ref=e46]
+        - button "Deconnexion" [ref=e47] [cursor=pointer]:
+          - img [ref=e48]
+          - text: Deconnexion
+      - generic [ref=e51]:
+        - img [ref=e52]
+        - generic [ref=e54]: Chargement des donnees...

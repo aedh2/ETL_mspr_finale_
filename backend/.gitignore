@@ -1,6 +1,7 @@
-node_modules/
-dist/
-coverage/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
 .env
-*.log
-.DS_Store
+dist/
+node_modules/

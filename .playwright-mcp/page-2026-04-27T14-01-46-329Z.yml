@@ -1,0 +1,135 @@
+- generic [active] [ref=e1]:
+  - alert [ref=e2]
+  - generic [ref=e3]:
+    - complementary [ref=e4]:
+      - generic [ref=e5]:
+        - img [ref=e6]
+        - generic [ref=e9]:
+          - strong [ref=e10]: HealthAI
+          - generic [ref=e11]: Coaching
+      - navigation [ref=e12]:
+        - link "Dashboard admin" [ref=e13] [cursor=pointer]:
+          - /url: /admin/dashboard
+          - img [ref=e14]
+          - generic [ref=e16]: Dashboard admin
+        - link "Utilisateurs" [ref=e17] [cursor=pointer]:
+          - /url: /admin/utilisateurs
+          - img [ref=e18]
+          - generic [ref=e23]: Utilisateurs
+        - link "Executions ETL" [ref=e24] [cursor=pointer]:
+          - /url: /admin/etl/executions
+          - img [ref=e25]
+          - generic [ref=e30]: Executions ETL
+        - link "Lots ETL" [ref=e31] [cursor=pointer]:
+          - /url: /admin/etl/lots
+          - img [ref=e32]
+          - generic [ref=e37]: Lots ETL
+        - link "Avant / Apres ETL" [ref=e38] [cursor=pointer]:
+          - /url: /admin/etl/compare
+          - img [ref=e39]
+          - generic [ref=e44]: Avant / Apres ETL
+        - link "Controles qualite" [ref=e45] [cursor=pointer]:
+          - /url: /admin/qualite
+          - img [ref=e46]
+          - generic [ref=e50]: Controles qualite
+        - link "Catalogue aliments" [ref=e51] [cursor=pointer]:
+          - /url: /admin/aliments
+          - img [ref=e52]
+          - generic [ref=e55]: Catalogue aliments
+        - link "Catalogue exercices" [ref=e56] [cursor=pointer]:
+          - /url: /admin/exercices
+          - img [ref=e57]
+          - generic [ref=e63]: Catalogue exercices
+        - link "Regles qualite" [ref=e64] [cursor=pointer]:
+          - /url: /admin/regles-qualite
+          - img [ref=e65]
+          - generic [ref=e68]: Regles qualite
+        - link "Exports" [ref=e69] [cursor=pointer]:
+          - /url: /admin/exports
+          - img [ref=e70]
+          - generic [ref=e73]: Exports
+    - main [ref=e74]:
+      - generic [ref=e75]:
+        - generic [ref=e76]:
+          - text: ADMIN
+          - heading "Yanis" [level=1] [ref=e77]
+        - button "Deconnexion" [ref=e78] [cursor=pointer]:
+          - img [ref=e79]
+          - text: Deconnexion
+      - navigation "Fil d'Ariane" [ref=e82]:
+        - list [ref=e83]:
+          - listitem [ref=e84]:
+            - link "Administration" [ref=e85] [cursor=pointer]:
+              - /url: /admin
+            - img [ref=e86]
+          - listitem [ref=e88]:
+            - generic [ref=e89]: Exports
+      - generic [ref=e90]:
+        - generic [ref=e92]:
+          - text: Administration
+          - heading "Exports" [level=2] [ref=e93]
+        - paragraph [ref=e94]: Format CSV (UTF-8). Le telechargement demarre automatiquement.
+        - generic [ref=e95]:
+          - article [ref=e96]:
+            - generic [ref=e97]:
+              - heading "Utilisateurs" [level=3] [ref=e98]
+              - paragraph [ref=e99]: Comptes, roles, organisations
+            - button "Telecharger CSV" [ref=e100] [cursor=pointer]:
+              - img [ref=e101]
+              - text: Telecharger CSV
+          - article [ref=e104]:
+            - generic [ref=e105]:
+              - heading "Biometrie" [level=3] [ref=e106]
+              - paragraph [ref=e107]: Mesures biometriques
+            - button "Telecharger CSV" [ref=e108] [cursor=pointer]:
+              - img [ref=e109]
+              - text: Telecharger CSV
+          - article [ref=e112]:
+            - generic [ref=e113]:
+              - heading "Sommeil & sante" [level=3] [ref=e114]
+              - paragraph [ref=e115]: Sommeil, stress, activite
+            - button "Telecharger CSV" [ref=e116] [cursor=pointer]:
+              - img [ref=e117]
+              - text: Telecharger CSV
+          - article [ref=e120]:
+            - generic [ref=e121]:
+              - heading "Sport" [level=3] [ref=e122]
+              - paragraph [ref=e123]: Seances + exercices realises
+            - button "Telecharger CSV" [ref=e124] [cursor=pointer]:
+              - img [ref=e125]
+              - text: Telecharger CSV
+          - article [ref=e128]:
+            - generic [ref=e129]:
+              - heading "Journal alimentaire" [level=3] [ref=e130]
+              - paragraph [ref=e131]: Lignes du journal
+            - button "Telecharger CSV" [ref=e132] [cursor=pointer]:
+              - img [ref=e133]
+              - text: Telecharger CSV
+          - article [ref=e136]:
+            - generic [ref=e137]:
+              - heading "Plats" [level=3] [ref=e138]
+              - paragraph [ref=e139]: Plats consommes
+            - button "Telecharger CSV" [ref=e140] [cursor=pointer]:
+              - img [ref=e141]
+              - text: Telecharger CSV
+          - article [ref=e144]:
+            - generic [ref=e145]:
+              - heading "Controles qualite" [level=3] [ref=e146]
+              - paragraph [ref=e147]: Controles & decisions
+            - button "Telecharger CSV" [ref=e148] [cursor=pointer]:
+              - img [ref=e149]
+              - text: Telecharger CSV
+          - article [ref=e152]:
+            - generic [ref=e153]:
+              - heading "Executions ETL" [level=3] [ref=e154]
+              - paragraph [ref=e155]: Historique executions
+            - button "Telecharger CSV" [ref=e156] [cursor=pointer]:
+              - img [ref=e157]
+              - text: Telecharger CSV
+          - article [ref=e160]:
+            - generic [ref=e161]:
+              - heading "Lots ETL" [level=3] [ref=e162]
+              - paragraph [ref=e163]: Lots de donnees
+            - button "Telecharger CSV" [ref=e164] [cursor=pointer]:
+              - img [ref=e165]
+              - text: Telecharger CSV

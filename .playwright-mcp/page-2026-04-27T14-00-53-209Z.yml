@@ -1,0 +1,26 @@
+- generic [ref=e1]:
+  - alert [ref=e2]
+  - generic [ref=e255]: "2"
+  - main [ref=e256]:
+    - generic [ref=e257]:
+      - generic [ref=e258]:
+        - img [ref=e259]
+        - generic [ref=e262]:
+          - strong [ref=e263]: HealthAI
+          - generic [ref=e264]: Coaching
+      - generic [ref=e265]:
+        - text: Authentification
+        - heading "Acces au tableau de bord" [level=1] [ref=e266]
+        - paragraph [ref=e267]: Connectez-vous avec vos identifiants HealthAI.
+      - generic [ref=e268]:
+        - generic [ref=e269]:
+          - generic [ref=e270]: Identifiant
+          - textbox "Identifiant Identifiant requis" [active] [ref=e277]: yanis.martinez@healthai.local
+          - generic [ref=e278]: Identifiant requis
+        - generic [ref=e272]:
+          - generic [ref=e273]: Mot de passe
+          - textbox "Mot de passe Mot de passe requis" [ref=e279]: Martinez2001Yanis9159
+          - generic [ref=e280]: Mot de passe requis
+        - button "Se connecter" [ref=e275] [cursor=pointer]
+        - link "Mot de passe oublie ?" [ref=e276] [cursor=pointer]:
+          - /url: /forgot-password

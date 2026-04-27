@@ -1,0 +1,68 @@
+- generic [active] [ref=e1]:
+  - alert [ref=e2]
+  - generic [ref=e3]:
+    - complementary [ref=e4]:
+      - generic [ref=e5]:
+        - img [ref=e6]
+        - generic [ref=e9]:
+          - strong [ref=e10]: HealthAI
+          - generic [ref=e11]: Coaching
+      - navigation [ref=e12]:
+        - link "Dashboard admin" [ref=e13] [cursor=pointer]:
+          - /url: /admin/dashboard
+          - img [ref=e14]
+          - generic [ref=e16]: Dashboard admin
+        - link "Utilisateurs" [ref=e17] [cursor=pointer]:
+          - /url: /admin/utilisateurs
+          - img [ref=e18]
+          - generic [ref=e23]: Utilisateurs
+        - link "Executions ETL" [ref=e24] [cursor=pointer]:
+          - /url: /admin/executions-etl
+          - img [ref=e25]
+          - generic [ref=e30]: Executions ETL
+        - link "Controles qualite" [ref=e31] [cursor=pointer]:
+          - /url: /admin/controles-qualite
+          - img [ref=e32]
+          - generic [ref=e36]: Controles qualite
+        - link "Organisations" [ref=e37] [cursor=pointer]:
+          - /url: /super-admin/organisations
+          - img [ref=e38]
+          - generic [ref=e42]: Organisations
+    - main [ref=e43]:
+      - generic [ref=e44]:
+        - generic [ref=e45]:
+          - text: SUPER_ADMIN
+          - heading "Paul" [level=1] [ref=e46]
+        - button "Deconnexion" [ref=e47] [cursor=pointer]:
+          - img [ref=e48]
+          - text: Deconnexion
+      - generic [ref=e51]:
+        - generic [ref=e53]:
+          - text: Pilotage
+          - heading "Dashboard admin" [level=2] [ref=e54]
+        - generic [ref=e55]:
+          - article [ref=e56]:
+            - generic [ref=e57]:
+              - paragraph [ref=e58]: Utilisateurs
+              - strong [ref=e59]: "986"
+            - img [ref=e60]
+          - article [ref=e65]:
+            - generic [ref=e66]:
+              - paragraph [ref=e67]: Aliments
+              - strong [ref=e68]: "593"
+            - img [ref=e69]
+          - article [ref=e74]:
+            - generic [ref=e75]:
+              - paragraph [ref=e76]: Executions ETL
+              - strong [ref=e77]: "5"
+            - img [ref=e78]
+          - article [ref=e83]:
+            - generic [ref=e84]:
+              - paragraph [ref=e85]: Qualite moyenne
+              - strong [ref=e86]: 99,5 %
+            - img [ref=e87]
+          - article [ref=e89]:
+            - generic [ref=e90]:
+              - paragraph [ref=e91]: Controles bloquants
+              - strong [ref=e92]: "46"
+            - img [ref=e93]

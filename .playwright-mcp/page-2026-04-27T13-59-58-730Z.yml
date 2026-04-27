@@ -1,0 +1,172 @@
+- generic [active] [ref=e1]:
+  - alert [ref=e2]
+  - generic [ref=e3]:
+    - complementary [ref=e4]:
+      - generic [ref=e5]:
+        - img [ref=e6]
+        - generic [ref=e9]:
+          - strong [ref=e10]: HealthAI
+          - generic [ref=e11]: Coaching
+      - navigation [ref=e12]:
+        - link "Mon tableau de bord" [ref=e13] [cursor=pointer]:
+          - /url: /me/dashboard
+          - img [ref=e14]
+          - generic [ref=e16]: Mon tableau de bord
+        - link "Profil" [ref=e17] [cursor=pointer]:
+          - /url: /me/profile
+          - img [ref=e18]
+          - generic [ref=e22]: Profil
+        - link "Objectifs" [ref=e23] [cursor=pointer]:
+          - /url: /me/objectifs
+          - img [ref=e24]
+          - generic [ref=e26]: Objectifs
+        - link "Biometrie" [ref=e27] [cursor=pointer]:
+          - /url: /me/mesures-biometriques
+          - img [ref=e28]
+          - generic [ref=e31]: Biometrie
+        - link "Sommeil" [ref=e32] [cursor=pointer]:
+          - /url: /me/sommeil
+          - img [ref=e33]
+          - generic [ref=e35]: Sommeil
+        - link "Seances" [ref=e36] [cursor=pointer]:
+          - /url: /me/seances
+          - img [ref=e37]
+          - generic [ref=e39]: Seances
+        - link "Exercices" [ref=e40] [cursor=pointer]:
+          - /url: /me/exercices
+          - img [ref=e41]
+          - generic [ref=e47]: Exercices
+        - link "Journal alimentaire" [ref=e48] [cursor=pointer]:
+          - /url: /me/journal-alimentaire
+          - img [ref=e49]
+          - generic [ref=e54]: Journal alimentaire
+        - link "Plats" [ref=e55] [cursor=pointer]:
+          - /url: /me/nutrition
+          - img [ref=e56]
+          - generic [ref=e61]: Plats
+        - link "Aliments" [ref=e62] [cursor=pointer]:
+          - /url: /me/aliments
+          - img [ref=e63]
+          - generic [ref=e66]: Aliments
+        - link "Photos" [ref=e67] [cursor=pointer]:
+          - /url: /me/photos
+          - img [ref=e68]
+          - generic [ref=e71]: Photos
+    - main [ref=e72]:
+      - generic [ref=e73]:
+        - generic [ref=e74]:
+          - text: UTILISATEUR
+          - heading "Sami" [level=1] [ref=e75]
+        - button "Deconnexion" [ref=e76] [cursor=pointer]:
+          - img [ref=e77]
+          - text: Deconnexion
+      - navigation "Fil d'Ariane" [ref=e80]:
+        - list [ref=e81]:
+          - listitem [ref=e82]:
+            - link "Espace personnel" [ref=e83] [cursor=pointer]:
+              - /url: /me
+            - img [ref=e84]
+          - listitem [ref=e86]:
+            - generic [ref=e87]: Tableau de bord
+      - generic [ref=e88]:
+        - generic [ref=e90]:
+          - text: Synthese personnelle
+          - heading "Tableau de bord" [level=2] [ref=e91]
+        - generic [ref=e92]:
+          - article [ref=e93]:
+            - generic [ref=e94]:
+              - paragraph [ref=e95]: Poids
+              - strong [ref=e96]: 88,3 kg
+            - img [ref=e97]
+          - article [ref=e100]:
+            - generic [ref=e101]:
+              - paragraph [ref=e102]: IMC
+              - strong [ref=e103]: 30,2
+            - img [ref=e104]
+          - article [ref=e108]:
+            - generic [ref=e109]:
+              - paragraph [ref=e110]: Sommeil
+              - strong [ref=e111]: 6,1 h
+            - img [ref=e112]
+          - article [ref=e114]:
+            - generic [ref=e115]:
+              - paragraph [ref=e116]: Seances
+              - strong [ref=e117]: "1"
+            - img [ref=e118]
+          - article [ref=e124]:
+            - generic [ref=e125]:
+              - paragraph [ref=e126]: Plats
+              - strong [ref=e127]: "1"
+            - img [ref=e128]
+          - article [ref=e133]:
+            - generic [ref=e134]:
+              - paragraph [ref=e135]: Calories journal
+              - strong [ref=e136]: 880 kcal
+            - img [ref=e137]
+        - generic [ref=e139]:
+          - generic [ref=e140]:
+            - heading "Evolution poids / IMC" [level=2] [ref=e141]
+            - img [ref=e145]:
+              - generic [ref=e152]: 24/04
+              - generic [ref=e154]:
+                - generic [ref=e156]: "0"
+                - generic [ref=e158]: "25"
+                - generic [ref=e160]: "50"
+                - generic [ref=e162]: "75"
+                - generic [ref=e164]: "100"
+          - generic [ref=e171]:
+            - heading "Sommeil" [level=2] [ref=e172]
+            - img [ref=e176]:
+              - generic [ref=e183]: 24/04
+              - generic [ref=e185]:
+                - generic [ref=e187]: "0"
+                - generic [ref=e189]: "2"
+                - generic [ref=e191]: "4"
+                - generic [ref=e193]: "6"
+                - generic [ref=e195]: "8"
+        - generic [ref=e199]:
+          - generic [ref=e200]:
+            - heading "Objectif actif" [level=2] [ref=e201]
+            - generic [ref=e203]:
+              - text: Aucun objectif actif.
+              - link "Voir tous les objectifs" [ref=e204] [cursor=pointer]:
+                - /url: /me/objectifs
+          - generic [ref=e205]:
+            - heading "Derniere photo de progression" [level=2] [ref=e206]
+            - generic [ref=e208]:
+              - generic [ref=e209]:
+                - img [ref=e210]
+                - strong [ref=e213]: BEFORE
+              - generic [ref=e214]: 24 avr. 2026
+              - link "Galerie" [ref=e215] [cursor=pointer]:
+                - /url: /me/photos
+        - generic [ref=e216]:
+          - generic [ref=e217]:
+            - heading "Dernieres seances" [level=2] [ref=e218]
+            - list [ref=e220]:
+              - listitem [ref=e221]:
+                - link "Yoga" [ref=e222] [cursor=pointer]:
+                  - /url: /me/seances/1
+                  - generic [ref=e223]:
+                    - img [ref=e224]
+                    - text: Yoga
+                - generic [ref=e226]: 24 avr. 2026 · 101 min · 1 313 kcal
+          - generic [ref=e227]:
+            - heading "Derniers repas" [level=2] [ref=e228]
+            - list [ref=e230]:
+              - listitem [ref=e231]:
+                - generic [ref=e232]:
+                  - img [ref=e233]
+                  - text: Coffee (black)
+                - generic [ref=e238]: 24 avr. 2026 · 20 kcal
+              - listitem [ref=e239]:
+                - generic [ref=e240]:
+                  - img [ref=e241]
+                  - text: Whole Wheat Toast (1 slice)
+                - generic [ref=e246]: 24 avr. 2026 · 320 kcal
+              - listitem [ref=e247]:
+                - generic [ref=e248]:
+                  - img [ref=e249]
+                  - text: Scrambled Eggs (2 large)
+                - generic [ref=e254]: 24 avr. 2026 · 540 kcal
+  - generic [ref=e255]: "2"

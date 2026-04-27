@@ -1,28 +1,61 @@
-# HealthAI Backend
+# Backend HealthAI Coaching
 
-NestJS 10 + Prisma 5 + MariaDB. Auth en stub (`X-User-Id` + `X-Role`) — voir spec dans `../docs/superpowers/specs/2026-04-26-backend-design.md`.
+API REST FastAPI connectee a la base MySQL/MariaDB alimentee par `healthai_etl/`.
 
-## Démarrage
+## Installation
 
 ```bash
 cd backend
-npm install
-npm run prisma:generate          # génère le client Prisma
-npm run start:dev                # http://localhost:3001/api
-                                 # Swagger: http://localhost:3001/api/docs
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+```
+
+La configuration lit `backend/.env`, `.env`, puis `../healthai_etl/.env` si present.
+
+Variables principales:
+
+```env
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=healthai_coaching
+JWT_SECRET_KEY=change-me
+```
+
+## Lancement
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Documentation OpenAPI:
+
+- `http://127.0.0.1:8000/api/docs`
+- `http://127.0.0.1:8000/api/openapi.json`
+
+## Contrat API
+
+- Auth: `/api/auth/login`, `/api/auth/logout`, `/api/auth/refresh`, `/api/auth/me`
+- Espace utilisateur: `/api/me/*`
+- Dashboards: `/api/me/dashboard`, `/api/admin/dashboard`, `/api/super-admin/dashboard`
+- CRUD MCD: referentiels, profil/sante, sport/nutrition, pilotage ETL.
+
+Les listes retournent:
+
+```json
+{ "data": [], "meta": { "page": 1, "page_size": 20, "total": 0, "total_pages": 0 } }
+```
+
+Les erreurs retournent:
+
+```json
+{ "error": { "code": "validation_error", "message": "...", "details": [] } }
 ```
 
 ## Tests
 
 ```bash
-npm test                         # unitaires (Jest)
-```
-
-## Stub d'auth
-
-Toutes les routes (sauf `@Public()`) exigent les headers :
-
-```
-X-User-Id: 1
-X-Role: ADMIN          # UTILISATEUR | ADMIN | SUPER_ADMIN
+pytest
 ```

@@ -1,0 +1,23 @@
+- generic [ref=e1]:
+  - alert [ref=e2]
+  - main [ref=e168]:
+    - generic [ref=e169]:
+      - generic [ref=e170]:
+        - img [ref=e171]
+        - generic [ref=e174]:
+          - strong [ref=e175]: HealthAI
+          - generic [ref=e176]: Coaching
+      - generic [ref=e177]:
+        - text: Authentification
+        - heading "Acces au tableau de bord" [level=1] [ref=e178]
+        - paragraph [ref=e179]: Connectez-vous avec vos identifiants HealthAI.
+      - generic [ref=e180]:
+        - generic [ref=e181]:
+          - generic [ref=e182]: Identifiant
+          - textbox "Identifiant" [active] [ref=e183]
+        - generic [ref=e184]:
+          - generic [ref=e185]: Mot de passe
+          - textbox "Mot de passe" [ref=e186]
+        - button "Se connecter" [ref=e187] [cursor=pointer]
+        - link "Mot de passe oublie ?" [ref=e188] [cursor=pointer]:
+          - /url: /forgot-password

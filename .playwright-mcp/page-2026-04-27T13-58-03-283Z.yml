@@ -1,0 +1,25 @@
+- generic [active] [ref=e1]:
+  - alert [ref=e6]
+  - generic [ref=e259]: "2"
+  - main [ref=e260]:
+    - generic [ref=e261]:
+      - generic [ref=e262]:
+        - img [ref=e263]
+        - generic [ref=e266]:
+          - strong [ref=e267]: HealthAI
+          - generic [ref=e268]: Coaching
+      - generic [ref=e269]:
+        - text: Authentification
+        - heading "Acces au tableau de bord" [level=1] [ref=e270]
+        - paragraph [ref=e271]: Connectez-vous avec vos identifiants HealthAI.
+      - generic [ref=e272]:
+        - generic [ref=e273]:
+          - generic [ref=e274]: Identifiant
+          - textbox "Identifiant" [ref=e275]: sami.dubois@healthai.local
+        - generic [ref=e276]:
+          - generic [ref=e277]: Mot de passe
+          - textbox "Mot de passe" [ref=e278]: Dubois1970Sami1115
+        - generic [ref=e281]: Identifiants invalides.
+        - button "Se connecter" [ref=e279] [cursor=pointer]
+        - link "Mot de passe oublie ?" [ref=e280] [cursor=pointer]:
+          - /url: /forgot-password
