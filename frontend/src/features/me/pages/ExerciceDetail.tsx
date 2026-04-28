@@ -20,24 +20,29 @@ function parseJson<T>(value?: string | null): T | null {
 export function ExerciceDetailPage({ id }: { id: string }) {
   const exercice = useExercice(id);
   const variants: Array<{ key: keyof typeof gifs; label: string }> = [
-    { key: "gif_360_path", label: "360" },
-    { key: "gif_180_path", label: "180" },
-    { key: "gif_720_path", label: "720" },
-    { key: "gif_1080_path", label: "1080" }
+    { key: "gif_360_url", label: "360" },
+    { key: "gif_180_url", label: "180" },
+    { key: "gif_720_url", label: "720" },
+    { key: "gif_1080_url", label: "1080" }
   ];
 
   if (exercice.isLoading) return <LoadingState label="Chargement de l'exercice..." />;
   if (exercice.isError) return <ErrorState message={exercice.error.message} onRetry={() => exercice.refetch()} />;
   const data = exercice.data!;
 
+  // Use URLs first, then fallback to paths, then null
   const gifs: Record<string, string | null | undefined> = {
+    gif_180_url: data.gif_180_url || data.gif_180_path,
     gif_180_path: data.gif_180_url || data.gif_180_path,
+    gif_360_url: data.gif_360_url || data.gif_360_path,
     gif_360_path: data.gif_360_url || data.gif_360_path,
+    gif_720_url: data.gif_720_url || data.gif_720_path,
     gif_720_path: data.gif_720_url || data.gif_720_path,
+    gif_1080_url: data.gif_1080_url || data.gif_1080_path,
     gif_1080_path: data.gif_1080_url || data.gif_1080_path
   };
   const availableVariants = variants.filter((v) => gifs[v.key]);
-  const [activeVariant, setActiveVariant] = useState<string>(availableVariants[0]?.key ?? "gif_360_path");
+  const [activeVariant, setActiveVariant] = useState<string>(availableVariants[0]?.key ?? "gif_360_url");
 
   const instructions = parseJson<string[]>(data.instructions_json) || [];
   const bodyParts = parseJson<string[]>(data.body_parts_json) || [];
@@ -90,11 +95,12 @@ export function ExerciceDetailPage({ id }: { id: string }) {
               <img
                 src={gifs[activeVariant] || ""}
                 alt={data.nom}
-                style={{ width: "100%", borderRadius: 8, border: "1px solid var(--rule)" }}
+                style={{ width: "100%", borderRadius: 8, border: "1px solid var(--rule)", backgroundColor: "var(--surface-2)", minHeight: 200 }}
+                loading="lazy"
               />
             </div>
           ) : (
-            <div className="muted">Aucun GIF disponible.</div>
+            <div className="muted" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 200 }}>Aucun GIF disponible.</div>
           )}
         </ChartCard>
 

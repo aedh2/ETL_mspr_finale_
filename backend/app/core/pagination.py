@@ -29,13 +29,14 @@ def pagination_params(
     sort_by: str | None = Query(None, description="Colonne de tri (whitelist par ressource)."),
     sort_order: SortOrder = Query("desc"),
     search: str | None = Query(None, min_length=1, max_length=100),
+    q: str | None = Query(None, min_length=1, max_length=100),
 ) -> PaginationParams:
     return PaginationParams(
         page=page,
         page_size=page_size,
         sort_by=sort_by,
         sort_order=sort_order,
-        search=search,
+        search=search or q,
     )
 
 

@@ -13,8 +13,20 @@ type AuthContextValue = {
   accessToken: string | null;
   status: AuthStatus;
   login: (identifiant: string, motDePasse: string) => Promise<void>;
+  register: (values: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   canAccess: (roles: Role[]) => boolean;
+};
+
+export type RegisterPayload = {
+  nom_utilisateur: string;
+  email: string;
+  mot_de_passe: string;
+  prenom?: string;
+  nom?: string;
+  date_naissance?: string;
+  genre?: "Homme" | "Femme" | "Autre" | "Inconnu";
+  taille_cm?: number;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -82,6 +94,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(currentUser);
         setStatus("authenticated");
         router.replace(destinationForRole(currentUser.role));
+      },
+      register: async (values) => {
+        const tokenPayload = await apiRequest<{ access_token: string }>("/api/auth/register", {
+          method: "POST",
+          auth: false,
+          body: values
+        });
+        setAccessToken(tokenPayload.access_token);
+        const currentUser = await apiRequest<User>("/api/auth/me", {
+          headers: { Authorization: `Bearer ${tokenPayload.access_token}` },
+          retry: false
+        });
+        setUser(currentUser);
+        setStatus("authenticated");
+        router.replace("/me/dashboard");
       },
       logout: async () => {
         await apiRequest("/api/auth/logout", { method: "POST", auth: false }).catch(() => undefined);

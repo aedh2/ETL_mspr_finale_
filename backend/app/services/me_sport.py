@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
@@ -24,6 +24,7 @@ def _serialize_seance(s: SeanceEntrainement) -> dict[str, Any]:
         "frequence_entrainement_j_sem": s.frequence_entrainement_j_sem,
         "niveau_experience": s.niveau_experience,
         "eau_l": s.eau_l,
+        "commentaire": getattr(s, "commentaire", None),
     }
 
 
@@ -44,7 +45,11 @@ def list_seance_exercices(db: Session, utilisateur_id: int, seance_id: int) -> l
         select(SeanceExercice, Exercice)
         .join(Exercice, Exercice.exercice_id == SeanceExercice.exercice_id)
         .where(SeanceExercice.seance_id == seance_id)
-        .order_by(SeanceExercice.ordre_exercice.asc().nulls_last(), SeanceExercice.seance_exercice_id.asc())
+        .order_by(
+            case((SeanceExercice.ordre_exercice.is_(None), 1), else_=0).asc(),
+            SeanceExercice.ordre_exercice.asc(),
+            SeanceExercice.seance_exercice_id.asc(),
+        )
     ).all()
 
     return [

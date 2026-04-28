@@ -1,16 +1,17 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/src/components/ui/button";
 import { DataTable, type Column } from "@/src/components/ui/data-table";
-import { Field, Input } from "@/src/components/ui/forms";
+import { Field, Input, Select, Textarea } from "@/src/components/ui/forms";
 import { Modal } from "@/src/components/ui/modal";
 import { PageHeader } from "@/src/components/ui/page-header";
 import { Pagination } from "@/src/components/ui/pagination";
 import { ErrorState, LoadingState } from "@/src/components/ui/states";
 import type { usePagedApi } from "@/src/hooks/use-paged-api";
 import { apiRequest } from "@/src/lib/api";
+import { cleanPayload, type CleanPayloadOptions } from "@/src/lib/payload";
 
 export function Page({
   title,
@@ -78,19 +79,38 @@ export function AddEntryModal({
   path,
   invalidateKey,
   fields,
-  initialValues
+  initialValues,
+  cleanOptions,
+  onSuccess
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   path: string;
   invalidateKey: string;
-  fields: { name: string; label: string; type?: string; step?: string; required?: boolean }[];
+  fields: {
+    name: string;
+    label: string;
+    type?: string;
+    step?: string;
+    required?: boolean;
+    readOnly?: boolean;
+    options?: Array<{ label: string; value: string | number }>;
+    placeholder?: string;
+  }[];
   initialValues?: Record<string, string>;
+  cleanOptions?: CleanPayloadOptions;
+  onSuccess?: () => void;
 }) {
   const client = useQueryClient();
   const [values, setValues] = useState<Record<string, string>>(initialValues || {});
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (open) {
+      setValues(initialValues || {});
+      setError(null);
+    }
+  }, [initialValues, open]);
   const mutation = useMutation({
     mutationFn: () => {
       const body: Record<string, unknown> = {};
@@ -101,12 +121,14 @@ export function AddEntryModal({
         else if (f?.type === "datetime-local" && v) body[k] = new Date(v).toISOString();
         else body[k] = v;
       });
-      return apiRequest(path, { method: "POST", body });
+      return apiRequest(path, { method: "POST", body: cleanPayload(body, cleanOptions) });
     },
     onSuccess: () => {
       client.invalidateQueries({ queryKey: [invalidateKey] });
+      client.invalidateQueries();
       setValues(initialValues || {});
       setError(null);
+      onSuccess?.();
       onClose();
     },
     onError: (err: Error) => setError(err.message)
@@ -122,13 +144,38 @@ export function AddEntryModal({
       >
         {fields.map((f) => (
           <Field key={f.name} label={f.label + (f.required ? " *" : "")}>
-            <Input
-              type={f.type || "text"}
-              step={f.step}
-              required={f.required}
-              value={values[f.name] || ""}
-              onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
-            />
+            {f.type === "textarea" ? (
+              <Textarea
+                rows={4}
+                required={f.required}
+                readOnly={f.readOnly}
+                placeholder={f.placeholder}
+                value={values[f.name] || ""}
+                onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
+              />
+            ) : f.options ? (
+              <Select
+                required={f.required}
+                disabled={f.readOnly}
+                value={values[f.name] || ""}
+                onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
+              >
+                <option value="">{f.placeholder || "Selectionner..."}</option>
+                {f.options.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </Select>
+            ) : (
+              <Input
+                type={f.type || "text"}
+                step={f.step}
+                required={f.required}
+                readOnly={f.readOnly}
+                placeholder={f.placeholder}
+                value={values[f.name] || ""}
+                onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
+              />
+            )}
           </Field>
         ))}
         {error ? <div className="form-error">{error}</div> : null}

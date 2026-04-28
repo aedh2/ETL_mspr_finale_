@@ -12,6 +12,7 @@ import type { Column } from "@/src/components/ui/data-table";
 import { useDateRange } from "@/src/hooks/use-date-range";
 import { usePagedApi } from "@/src/hooks/use-paged-api";
 import { apiRequest } from "@/src/lib/api";
+import { MESURE_SOMMEIL_FIELDS } from "@/src/lib/payload";
 import { compactDate, formatDate, formatNumber } from "@/src/lib/format";
 import type { SommeilSante } from "@/src/types/domain";
 import { AddEntryModal, ListPage } from "./_shared";
@@ -61,7 +62,7 @@ export function SommeilPage() {
     : "Aucune mesure";
 
   const summary = (
-    <div className="metric-grid compact">
+    <div className="metric-grid metric-grid-sleep">
       <MetricCard
         label="Tension (mmHg)"
         value={tension}
@@ -74,7 +75,7 @@ export function SommeilPage() {
 
   const chart = (
     <div className="chart-grid">
-      <ChartCard title="Sommeil & qualite">
+      <ChartCard title="Sommeil & qualite" expandable data={data}>
         <LineSeries
           data={data}
           xKey="label"
@@ -84,21 +85,21 @@ export function SommeilPage() {
           ]}
         />
       </ChartCard>
-      <ChartCard title="Stress">
+      <ChartCard title="Stress" expandable data={data}>
         <LineSeries
           data={data}
           xKey="label"
           series={[{ key: "stress_score", label: "Stress", color: "#dc2626" }]}
         />
       </ChartCard>
-      <ChartCard title="Pas par jour">
+      <ChartCard title="Pas par jour" expandable data={data}>
         <BarSeries
           data={data}
           xKey="label"
           series={[{ key: "pas_jour", label: "Pas", color: "#2563eb" }]}
         />
       </ChartCard>
-      <ChartCard title="Activite physique (min/jour)">
+      <ChartCard title="Activite physique (min/jour)" expandable data={data}>
         <BarSeries
           data={data}
           xKey="label"
@@ -126,8 +127,9 @@ export function SommeilPage() {
         open={adding}
         onClose={() => setAdding(false)}
         title="Nouvelle mesure de sommeil"
-        path="/api/mesures-sommeil-sante"
+        path="/api/me/sommeil-sante"
         invalidateKey="/api/me/sommeil-sante"
+        cleanOptions={MESURE_SOMMEIL_FIELDS}
         initialValues={{ mesure_le: new Date().toISOString().slice(0, 16) }}
         fields={[
           { name: "mesure_le", label: "Date", type: "datetime-local", required: true },
@@ -135,6 +137,8 @@ export function SommeilPage() {
           { name: "qualite_sommeil_score", label: "Qualite (score)", type: "number" },
           { name: "stress_score", label: "Stress (score)", type: "number" },
           { name: "frequence_cardiaque_bpm", label: "BPM", type: "number" },
+          { name: "tension_systolique", label: "Tension systolique", type: "number" },
+          { name: "tension_diastolique", label: "Tension diastolique", type: "number" },
           { name: "pas_jour", label: "Pas / jour", type: "number" },
           { name: "activite_physique_min_jour", label: "Activite (min)", type: "number" },
           { name: "trouble_sommeil_normalise", label: "Trouble" }

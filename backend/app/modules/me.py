@@ -3,9 +3,9 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from fastapi import APIRouter, Body, Depends
+from sqlalchemy import distinct, func, select
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
@@ -23,6 +23,7 @@ from app.core.security import (
     verify_password,
 )
 from app.db.models import (
+    Aliment,
     JournalAlimentaire,
     MesureBiometrique,
     MesureSommeilSante,
@@ -30,6 +31,7 @@ from app.db.models import (
     Plat,
     ProgressionPhoto,
     SeanceEntrainement,
+    SeanceExercice,
     Utilisateur,
 )
 from app.db.session import get_db
@@ -39,6 +41,12 @@ from app.schemas.me import ChartParams, chart_params, chart_params_no_metric
 from app.services import me_metrics, me_nutrition, me_sport
 
 router = APIRouter(prefix="/me", tags=["me"])
+OBJECTIF_TYPE_ALIASES = {
+    "MUSCLE": "GAIN_MUSCLE",
+    "PRISE_MUSCLE": "GAIN_MUSCLE",
+    "ACTIVITE": "MAINTIEN_FORME",
+    "EQUILIBRE": "EQUILIBRE_VIE",
+}
 
 
 # Whitelists de tri/recherche par ressource owned (clef = nom de ressource).
@@ -102,8 +110,8 @@ def _list_owned(model: type, db: Session, user: Utilisateur, pagination: Paginat
 
 
 @router.get("/profile")
-def get_profile(user: Utilisateur = Depends(current_user)) -> dict[str, Any]:
-    return {"data": serialize_model(user)}
+def get_profile(db: Session = Depends(get_db), user: Utilisateur = Depends(current_user)) -> dict[str, Any]:
+    return {"data": me_metrics.profile_payload(db, user)}
 
 
 @router.put("/profile")
@@ -159,12 +167,120 @@ def objectif_actif(db: Session = Depends(get_db), user: Utilisateur = Depends(cu
     return {"data": obj}
 
 
+def _ensure_owned(db: Session, model: type, item_id: int, user: Utilisateur, pk: str):
+    item = db.get(model, item_id)
+    if not item or getattr(item, "utilisateur_id", None) != user.utilisateur_id:
+        raise ApiError(404, "not_found", "Ressource introuvable.")
+    return item
+
+
+def _finish_active_objectives(db: Session, utilisateur_id: int) -> None:
+    rows = db.execute(
+        select(ObjectifUtilisateur).where(
+            ObjectifUtilisateur.utilisateur_id == utilisateur_id,
+            ObjectifUtilisateur.actif_unique.is_(True),
+        )
+    ).scalars().all()
+    for row in rows:
+        row.actif_unique = False
+        if row.date_fin is None:
+            row.date_fin = date.today()
+        if hasattr(row, "statut_objectif") and not row.statut_objectif:
+            row.statut_objectif = "ANNULE"
+
+
+@router.post("/objectifs", status_code=201)
+def create_objectif(
+    payload: dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    user: Utilisateur = Depends(current_user),
+) -> dict[str, Any]:
+    if not payload.get("type_objectif"):
+        raise ApiError(422, "validation_error", "type_objectif est requis.")
+    type_objectif = str(payload["type_objectif"]).strip().upper()
+    type_objectif = OBJECTIF_TYPE_ALIASES.get(type_objectif, type_objectif)
+    allowed_types = {"PERTE_POIDS", "GAIN_MUSCLE", "SOMMEIL", "EQUILIBRE_VIE", "MAINTIEN_FORME", "AUTRE"}
+    if type_objectif not in allowed_types:
+        raise ApiError(422, "validation_error", "type_objectif invalide.")
+    _finish_active_objectives(db, user.utilisateur_id)
+    obj = ObjectifUtilisateur(
+        utilisateur_id=user.utilisateur_id,
+        type_objectif=type_objectif,
+        date_debut=date.fromisoformat(payload["date_debut"]) if payload.get("date_debut") else date.today(),
+        date_fin=date.fromisoformat(payload["date_fin"]) if payload.get("date_fin") else None,
+        actif_unique=True,
+        statut_objectif="EN_COURS",
+        commentaire=payload.get("commentaire"),
+        cree_le=datetime.utcnow(),
+    )
+    db.add(obj)
+    try:
+        db.commit()
+    except DataError:
+        db.rollback()
+        raise ApiError(422, "validation_error", "type_objectif incompatible avec la base.")
+    db.refresh(obj)
+    return {"data": serialize_model(obj)}
+
+
+def _patch_objectif_status(db: Session, user: Utilisateur, objectif_id: int, statut: str) -> dict[str, Any]:
+    obj = _ensure_owned(db, ObjectifUtilisateur, objectif_id, user, "objectif_id")
+    obj.actif_unique = False
+    obj.statut_objectif = statut
+    obj.date_fin = date.today()
+    db.commit()
+    db.refresh(obj)
+    return {"data": serialize_model(obj)}
+
+
+@router.patch("/objectifs/{objectif_id}/reussir")
+def reussir_objectif(objectif_id: int, db: Session = Depends(get_db), user: Utilisateur = Depends(current_user)):
+    return _patch_objectif_status(db, user, objectif_id, "REUSSI")
+
+
+@router.patch("/objectifs/{objectif_id}/echouer")
+def echouer_objectif(objectif_id: int, db: Session = Depends(get_db), user: Utilisateur = Depends(current_user)):
+    return _patch_objectif_status(db, user, objectif_id, "ECHOUE")
+
+
+@router.patch("/objectifs/{objectif_id}/annuler")
+def annuler_objectif(objectif_id: int, db: Session = Depends(get_db), user: Utilisateur = Depends(current_user)):
+    return _patch_objectif_status(db, user, objectif_id, "ANNULE")
+
+
 @router.get("/mesures-biometriques/latest")
 def biometrie_latest(db: Session = Depends(get_db), user: Utilisateur = Depends(current_user)) -> dict[str, Any]:
     row = me_metrics.latest_biometrie(db, user.utilisateur_id)
     if row is None:
         raise ApiError(404, "not_found", "Aucune mesure biometrique.")
     return {"data": row}
+
+
+@router.post("/mesures-biometriques", status_code=201)
+def create_biometrie(
+    payload: dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    user: Utilisateur = Depends(current_user),
+) -> dict[str, Any]:
+    if not payload.get("mesure_le"):
+        raise ApiError(422, "validation_error", "mesure_le est requis.")
+    data = {k: v for k, v in payload.items() if k in MesureBiometrique.__table__.columns.keys()}
+    data.pop("mesure_id", None)
+    data["utilisateur_id"] = user.utilisateur_id
+    if isinstance(data.get("mesure_le"), str):
+        data["mesure_le"] = datetime.fromisoformat(data["mesure_le"].replace("Z", "+00:00")).replace(tzinfo=None)
+    if not data.get("taille_cm") and user.taille_cm:
+        data["taille_cm"] = user.taille_cm
+    if not data.get("imc") and data.get("poids_kg") and data.get("taille_cm"):
+        taille_m = float(data["taille_cm"]) / 100
+        if taille_m > 0:
+            data["imc"] = round(float(data["poids_kg"]) / (taille_m * taille_m), 2)
+    data.setdefault("cree_le", datetime.utcnow())
+    item = MesureBiometrique(**data)
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return {"data": serialize_model(item)}
 
 
 @router.get("/mesures-biometriques/charts")
@@ -184,6 +300,37 @@ def sommeil_latest(db: Session = Depends(get_db), user: Utilisateur = Depends(cu
     return {"data": row}
 
 
+@router.get("/sommeil/latest")
+def sommeil_latest_alias(db: Session = Depends(get_db), user: Utilisateur = Depends(current_user)) -> dict[str, Any]:
+    return sommeil_latest(db, user)
+
+
+@router.post("/sommeil-sante", status_code=201)
+def create_sommeil(
+    payload: dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    user: Utilisateur = Depends(current_user),
+) -> dict[str, Any]:
+    if not payload.get("mesure_le"):
+        raise ApiError(422, "validation_error", "mesure_le est requis.")
+    data = {k: v for k, v in payload.items() if k in MesureSommeilSante.__table__.columns.keys()}
+    data.pop("mesure_sommeil_id", None)
+    data["utilisateur_id"] = user.utilisateur_id
+    if isinstance(data.get("mesure_le"), str):
+        data["mesure_le"] = datetime.fromisoformat(data["mesure_le"].replace("Z", "+00:00")).replace(tzinfo=None)
+    data.setdefault("cree_le", datetime.utcnow())
+    item = MesureSommeilSante(**data)
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return {"data": serialize_model(item)}
+
+
+@router.post("/sommeil", status_code=201)
+def create_sommeil_alias(payload: dict[str, Any] = Body(...), db: Session = Depends(get_db), user: Utilisateur = Depends(current_user)):
+    return create_sommeil(payload, db, user)
+
+
 @router.get("/sommeil-sante/charts")
 def sommeil_charts(
     params: ChartParams = Depends(chart_params),
@@ -191,6 +338,15 @@ def sommeil_charts(
     user: Utilisateur = Depends(current_user),
 ) -> dict[str, Any]:
     return {"data": me_metrics.sommeil_chart(db, user.utilisateur_id, params)}
+
+
+@router.get("/sommeil/charts")
+def sommeil_charts_alias(
+    params: ChartParams = Depends(chart_params),
+    db: Session = Depends(get_db),
+    user: Utilisateur = Depends(current_user),
+) -> dict[str, Any]:
+    return sommeil_charts(params, db, user)
 
 
 # ----- sport / séances : ordre important (statiques avant {seance_id}) -----
@@ -210,6 +366,56 @@ def seances_charts(
     return {"data": me_sport.seances_chart(db, user.utilisateur_id, params)}
 
 
+@router.get("/seances/filters")
+def seances_filters(
+    db: Session = Depends(get_db),
+    user: Utilisateur = Depends(current_user),
+) -> dict[str, Any]:
+    """Renvoie les valeurs distinctes utilisables comme filtres pour les seances."""
+    types_entrainement = sorted(
+        v[0]
+        for v in db.execute(
+            select(distinct(SeanceEntrainement.type_entrainement)).where(
+                SeanceEntrainement.utilisateur_id == user.utilisateur_id,
+                SeanceEntrainement.type_entrainement.is_not(None),
+            )
+        ).all()
+        if v[0]
+    )
+    niveaux = sorted(
+        v[0]
+        for v in db.execute(
+            select(distinct(SeanceEntrainement.niveau_experience)).where(
+                SeanceEntrainement.utilisateur_id == user.utilisateur_id,
+                SeanceEntrainement.niveau_experience.is_not(None),
+            )
+        ).all()
+        if v[0]
+    )
+    return {"data": {"types_entrainement": types_entrainement, "niveaux_experience": niveaux}}
+
+
+@router.post("/seances", status_code=201)
+def create_seance(
+    payload: dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    user: Utilisateur = Depends(current_user),
+) -> dict[str, Any]:
+    if not payload.get("date_seance"):
+        raise ApiError(422, "validation_error", "date_seance est requis.")
+    data = {k: v for k, v in payload.items() if k in SeanceEntrainement.__table__.columns.keys()}
+    data.pop("seance_id", None)
+    data["utilisateur_id"] = user.utilisateur_id
+    if isinstance(data.get("date_seance"), str):
+        data["date_seance"] = datetime.fromisoformat(data["date_seance"].replace("Z", "+00:00")).replace(tzinfo=None)
+    data.setdefault("cree_le", datetime.utcnow())
+    item = SeanceEntrainement(**data)
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return {"data": serialize_model(item)}
+
+
 @router.get("/seances/{seance_id}/exercices")
 def seance_exercices(
     seance_id: int,
@@ -217,6 +423,52 @@ def seance_exercices(
     user: Utilisateur = Depends(current_user),
 ) -> dict[str, Any]:
     return {"data": me_sport.list_seance_exercices(db, user.utilisateur_id, seance_id)}
+
+
+@router.post("/seances/{seance_id}/exercices", status_code=201)
+def add_seance_exercice(
+    seance_id: int,
+    payload: dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    user: Utilisateur = Depends(current_user),
+) -> dict[str, Any]:
+    _ensure_owned(db, SeanceEntrainement, seance_id, user, "seance_id")
+    if not payload.get("exercice_id"):
+        raise ApiError(422, "validation_error", "exercice_id est requis.")
+    data = {k: v for k, v in payload.items() if k in SeanceExercice.__table__.columns.keys()}
+    data.pop("seance_exercice_id", None)
+    data["seance_id"] = seance_id
+    numeric_int_fields = {"exercice_id", "ordre_exercice", "series_nb", "repetitions_nb"}
+    numeric_float_fields = {"charge_kg", "duree_min", "calories_brulees_estimees"}
+    for field in numeric_int_fields:
+        value = data.get(field)
+        if value in ("", None):
+            data[field] = None
+        elif isinstance(value, str):
+            data[field] = int(value)
+    for field in numeric_float_fields:
+        value = data.get(field)
+        if value in ("", None):
+            data[field] = None
+        elif isinstance(value, str):
+            data[field] = float(value)
+    if data.get("ordre_exercice") is None:
+        current_max = db.scalar(
+            select(func.max(SeanceExercice.ordre_exercice)).where(
+                SeanceExercice.seance_id == seance_id
+            )
+        )
+        data["ordre_exercice"] = int(current_max or 0) + 1
+    data.setdefault("cree_le", datetime.utcnow())
+    item = SeanceExercice(**data)
+    db.add(item)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ApiError(409, "conflict", "Impossible d'ajouter cet exercice a la seance.", str(exc.orig)) from exc
+    db.refresh(item)
+    return {"data": serialize_model(item)}
 
 
 @router.get("/seances/{seance_id}")
@@ -240,6 +492,27 @@ def nutrition_charts(
     return {"data": me_nutrition.nutrition_charts(db, user.utilisateur_id, params)}
 
 
+@router.post("/plats", status_code=201)
+def create_plat(
+    payload: dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    user: Utilisateur = Depends(current_user),
+) -> dict[str, Any]:
+    if not payload.get("consomme_le"):
+        raise ApiError(422, "validation_error", "consomme_le est requis.")
+    data = {k: v for k, v in payload.items() if k in Plat.__table__.columns.keys()}
+    data.pop("plat_id", None)
+    data["utilisateur_id"] = user.utilisateur_id
+    if isinstance(data.get("consomme_le"), str):
+        data["consomme_le"] = datetime.fromisoformat(data["consomme_le"].replace("Z", "+00:00")).replace(tzinfo=None)
+    data.setdefault("cree_le", datetime.utcnow())
+    item = Plat(**data)
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return {"data": serialize_model(item)}
+
+
 @router.get("/plats/{plat_id}/lignes")
 def plat_lignes(
     plat_id: int,
@@ -247,6 +520,54 @@ def plat_lignes(
     user: Utilisateur = Depends(current_user),
 ) -> dict[str, Any]:
     return {"data": me_nutrition.list_plat_lignes(db, user.utilisateur_id, plat_id)}
+
+
+@router.post("/plats/{plat_id}/lignes", status_code=201)
+def add_plat_ligne(
+    plat_id: int,
+    payload: dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    user: Utilisateur = Depends(current_user),
+) -> dict[str, Any]:
+    plat = _ensure_owned(db, Plat, plat_id, user, "plat_id")
+    if not payload.get("aliment_id") and not payload.get("aliment_nom_libre"):
+        raise ApiError(422, "validation_error", "aliment_id ou aliment_nom_libre est requis.")
+    data = {k: v for k, v in payload.items() if k in JournalAlimentaire.__table__.columns.keys()}
+    data.pop("journal_id", None)
+    data["utilisateur_id"] = user.utilisateur_id
+    data["plat_id"] = plat_id
+    data.setdefault("consomme_le", plat.consomme_le)
+    data.setdefault("type_repas", plat.type_repas)
+    aliment = None
+    if data.get("aliment_id"):
+        aliment = db.get(Aliment, int(data["aliment_id"]))
+        if aliment is None:
+            raise ApiError(404, "not_found", "Aliment introuvable.")
+        computed = me_nutrition.compute_line_from_aliment(
+            aliment,
+            quantite=float(data.get("quantite") or 0) if data.get("quantite") is not None else None,
+            unite_quantite=str(data.get("unite_quantite") or ""),
+        )
+        if data.get("calories_kcal") in (None, "", 0):
+            data["calories_kcal"] = computed["calories_kcal"]
+        if data.get("eau_ml") in (None, "", 0):
+            data["eau_ml"] = computed["eau_ml"]
+        data.setdefault("aliment_nom_libre", aliment.nom)
+    if isinstance(data.get("consomme_le"), str):
+        data["consomme_le"] = datetime.fromisoformat(data["consomme_le"].replace("Z", "+00:00")).replace(tzinfo=None)
+    data.setdefault("cree_le", datetime.utcnow())
+    item = JournalAlimentaire(**data)
+    db.add(item)
+    db.flush()
+    total = db.scalar(
+        select(func.coalesce(func.sum(JournalAlimentaire.calories_kcal), 0)).where(
+            JournalAlimentaire.plat_id == plat_id
+        )
+    ) or 0
+    plat.calories_totales_kcal = float(total)
+    db.commit()
+    db.refresh(item)
+    return {"data": serialize_model(item)}
 
 
 @router.get("/plats/{plat_id}")
@@ -268,6 +589,11 @@ def photos(pagination: PaginationParams = Depends(pagination_params), db: Sessio
     return _list_owned(ProgressionPhoto, db, user, pagination)
 
 
+@router.get("/photos-progression")
+def photos_progression(pagination: PaginationParams = Depends(pagination_params), db: Session = Depends(get_db), user: Utilisateur = Depends(current_user)):
+    return _list_owned(ProgressionPhoto, db, user, pagination)
+
+
 @router.get("/mesures-biometriques")
 def mesures_biometriques(pagination: PaginationParams = Depends(pagination_params), db: Session = Depends(get_db), user: Utilisateur = Depends(current_user)):
     return _list_owned(MesureBiometrique, db, user, pagination)
@@ -276,6 +602,42 @@ def mesures_biometriques(pagination: PaginationParams = Depends(pagination_param
 @router.get("/sommeil-sante")
 def sommeil_sante(pagination: PaginationParams = Depends(pagination_params), db: Session = Depends(get_db), user: Utilisateur = Depends(current_user)):
     return _list_owned(MesureSommeilSante, db, user, pagination)
+
+
+@router.get("/seances/filters")
+def seances_filters(
+    db: Session = Depends(get_db),
+    user: Utilisateur = Depends(current_user),
+) -> dict[str, Any]:
+    """Renvoie les valeurs distinctes utilisables comme filtres pour les seances."""
+    # Types d'entraînement distincts
+    types_entrainement = sorted(
+        v[0]
+        for v in db.execute(
+            select(distinct(SeanceEntrainement.type_entrainement)).where(
+                SeanceEntrainement.utilisateur_id == user.utilisateur_id,
+                SeanceEntrainement.type_entrainement.is_not(None),
+            )
+        ).all()
+        if v[0]
+    )
+    # Niveaux d'expérience distincts
+    niveaux = sorted(
+        v[0]
+        for v in db.execute(
+            select(distinct(SeanceEntrainement.niveau_experience)).where(
+                SeanceEntrainement.utilisateur_id == user.utilisateur_id,
+                SeanceEntrainement.niveau_experience.is_not(None),
+            )
+        ).all()
+        if v[0]
+    )
+    return {
+        "data": {
+            "types_entrainement": types_entrainement,
+            "niveaux_experience": niveaux,
+        }
+    }
 
 
 @router.get("/seances")

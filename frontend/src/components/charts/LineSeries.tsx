@@ -2,6 +2,7 @@
 
 import {
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -27,11 +28,12 @@ export function LineSeries<T extends Record<string, unknown>>({
   }
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={data}>
+      <LineChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 12 }}>
         <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey={xKey} />
+        <XAxis dataKey={xKey} angle={data.length > 6 ? -18 : 0} textAnchor={data.length > 6 ? "end" : "middle"} height={data.length > 6 ? 56 : 30} />
         <YAxis />
         <Tooltip />
+        <Legend />
         {series.map((entry, idx) => (
           <Line
             key={entry.key}

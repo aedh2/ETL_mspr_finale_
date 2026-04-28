@@ -11,7 +11,7 @@ import type { SuperAdminDashboard } from "@/src/types/domain";
 import { Page } from "@/src/features/admin/pages/_shared";
 
 type QualityByOrg = { organisation_id: number; nom: string; qualite_moy: number | null; nb_executions: number };
-type VolumesBySource = { source_id: number; nom: string; lignes_lues: number; lignes_valides: number; nb_rejets: number };
+type VolumesBySource = { source_id: number; nom: string; lignes_lues: number; lignes_valides: number; lignes_invalides?: number; nb_rejets: number };
 
 function useChart<T>(path: string) {
   return useQuery({
@@ -65,27 +65,28 @@ export function SuperAdminDashboardPage() {
       </div>
 
       <div className="chart-grid">
-        <ChartCard title="Qualite moyenne par organisation">
+        <ChartCard title="Qualite moyenne par organisation" expandable data={(qualityByOrg.data || []).map((row) => ({ ...row, qualite: row.qualite_moy ?? 0 }))} empty={!qualityByOrg.data?.length}>
           <BarSeries
             data={(qualityByOrg.data || []).map((row) => ({ ...row, qualite: row.qualite_moy ?? 0 }))}
             xKey="nom"
             series={[{ key: "qualite", label: "Qualite (%)", color: "#0f766e" }]}
           />
         </ChartCard>
-        <ChartCard title="Volumes par source">
+        <ChartCard title="Volumes par source" expandable data={volumesBySource.data || []} empty={!volumesBySource.data?.length}>
           <BarSeries
             data={volumesBySource.data || []}
             xKey="nom"
             series={[
               { key: "lignes_lues", label: "Lues", color: "#2563eb" },
               { key: "lignes_valides", label: "Valides", color: "#0f766e" },
+              { key: "lignes_invalides", label: "Invalides", color: "#b54708" },
               { key: "nb_rejets", label: "Rejets", color: "#dc2626" }
             ]}
           />
         </ChartCard>
       </div>
 
-      <ChartCard title="Heatmap qualite x volume (par organisation)">
+      <ChartCard title="Heatmap qualite x volume (par organisation)" expandable={false}>
         <GlobalHeatmap data={qualityByOrg.data || []} />
       </ChartCard>
     </Page>

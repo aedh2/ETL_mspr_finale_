@@ -33,18 +33,24 @@ export function CrudList<T>({
   query,
   rows,
   columns,
-  getRowKey
+  getRowKey,
+  onRowClick,
+  rowClassName,
+  emptyLabel
 }: {
   query: ReturnType<typeof usePagedApi<T>>;
   rows: T[];
   columns: Column<T>[];
   getRowKey: (row: T) => React.Key;
+  onRowClick?: (row: T) => void;
+  rowClassName?: string;
+  emptyLabel?: string;
 }) {
   if (query.isLoading) return <LoadingState />;
   if (query.isError) return <ErrorState message={query.error.message} onRetry={() => query.refetch()} />;
   return (
     <>
-      <DataTable rows={rows} columns={columns} getRowKey={getRowKey} />
+      <DataTable rows={rows} columns={columns} getRowKey={getRowKey} onRowClick={onRowClick} rowClassName={rowClassName} emptyLabel={emptyLabel} />
       <Pagination meta={query.data?.meta} page={query.page} onPageChange={query.setPage} />
     </>
   );
@@ -53,8 +59,8 @@ export function CrudList<T>({
 export function RowActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
   return (
     <div className="row-actions">
-      <Button variant="secondary" onClick={onEdit}>Editer</Button>
-      <Button variant="danger" onClick={onDelete}>Supprimer</Button>
+      <Button variant="secondary" onClick={(event) => { event.stopPropagation(); onEdit(); }}>Editer</Button>
+      <Button variant="danger" onClick={(event) => { event.stopPropagation(); onDelete(); }}>Supprimer</Button>
     </div>
   );
 }
@@ -64,20 +70,30 @@ export function DeleteDialog({
   id,
   label,
   open,
-  onClose
+  onClose,
+  onSuccess,
+  onError
 }: {
   path: string;
   id?: number;
   label?: string;
   open: boolean;
   onClose: () => void;
+  onSuccess?: (payload: any) => void;
+  onError?: (error: any) => void;
 }) {
   const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: () => apiRequest(`${path}/${id}`, { method: "DELETE" }),
-    onSuccess: () => {
+    onSuccess: (payload) => {
       client.invalidateQueries({ queryKey: [path] });
+      client.invalidateQueries();
+      mutation.reset();
+      onSuccess?.(payload);
       onClose();
+    },
+    onError: (error) => {
+      onError?.(error);
     }
   });
   return (

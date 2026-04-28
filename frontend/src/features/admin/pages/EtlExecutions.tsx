@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { StatusBadge } from "@/src/components/ui/badge";
 import { Input } from "@/src/components/ui/forms";
@@ -11,6 +12,7 @@ import type { ExecutionEtl } from "@/src/types/domain";
 import { CrudList, Page } from "./_shared";
 
 export function EtlExecutionsPage() {
+  const router = useRouter();
   const [statut, setStatut] = useState("");
   const query = usePagedApi<ExecutionEtl>("/api/executions-etl", statut ? { statut } : {});
   const rows = query.data?.data || [];
@@ -22,11 +24,7 @@ export function EtlExecutionsPage() {
       key: "id",
       header: "ID",
       align: "right",
-      render: (row) => (
-        <Link className="row-link" href={`/admin/etl/executions/${row.execution_id}`}>
-          #{row.execution_id}
-        </Link>
-      )
+      render: (row) => `#${row.execution_id}`
     },
     { key: "statut", header: "Statut", render: (row) => <StatusBadge value={row.statut} /> },
     { key: "start", header: "Demarrage", render: (row) => formatDate(row.demarre_le) },
@@ -34,13 +32,22 @@ export function EtlExecutionsPage() {
     { key: "invalid", header: "Invalides", render: (row) => formatNumber(row.lignes_invalides), align: "right" },
     { key: "quality", header: "Qualite", render: (row) => formatNumber(row.taux_qualite, " %"), align: "right" },
     { key: "msg", header: "Message", render: (row) => row.message || "N/A" }
+    ,
+    {
+      key: "open",
+      header: "",
+      align: "right",
+      headerClassName: "row-open-cell",
+      cellClassName: "row-open-cell",
+      render: () => <span className="row-open-hint">Voir detail <ChevronRight size={14} /></span>
+    }
   ];
   return (
     <Page title="Executions ETL" eyebrow="Audit">
       <div className="filter-bar">
         <Input placeholder="Filtrer par statut" value={statut} onChange={(event) => setStatut(event.target.value)} />
       </div>
-      <CrudList query={query} rows={rows} columns={columns} getRowKey={(row) => row.execution_id} />
+      <CrudList query={query} rows={rows} columns={columns} getRowKey={(row) => row.execution_id} onRowClick={(row) => router.push(`/admin/etl/executions/${row.execution_id}`)} />
     </Page>
   );
 }

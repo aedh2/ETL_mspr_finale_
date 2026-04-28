@@ -2,7 +2,16 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/src/lib/api";
-import type { Seance, SeanceExercice } from "@/src/types/domain";
+import type { Seance, SeanceExercice, SeancesFilters } from "@/src/types/domain";
+
+export function useSeancesFilters() {
+  return useQuery({
+    queryKey: ["/api/me/seances/filters"],
+    staleTime: 60_000,
+    queryFn: () =>
+      apiRequest<SeancesFilters>("/api/me/seances/filters")
+  });
+}
 
 export function useSeance(id: number | string | undefined) {
   return useQuery({

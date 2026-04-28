@@ -35,6 +35,10 @@ export type User = {
   statut: string;
   cree_le?: string | null;
   modifie_le?: string | null;
+  organisation?: { organisation_id: number; nom: string } | null;
+  organisation_nom?: string | null;
+  photo_profil_url?: string | null;
+  photo_profil?: ProgressionPhoto | null;
 };
 
 export type Organisation = {
@@ -58,6 +62,8 @@ export type MeDashboard = {
   calories_brulees_30j?: number;
   objectif_actif?: Objectif | null;
   derniere_photo?: ProgressionPhoto | null;
+  derniers_repas?: Plat[];
+  dernieres_seances?: Seance[];
   repartition_repas?: RepartitionRepas[];
   repartition_entrainements?: RepartitionEntrainement[];
 };
@@ -104,6 +110,7 @@ export type Seance = {
   frequence_entrainement_j_sem?: number | null;
   niveau_experience?: string | null;
   eau_l?: number | null;
+  commentaire?: string | null;
 };
 
 export type JournalAlimentaire = {
@@ -122,6 +129,7 @@ export type JournalAlimentaire = {
 export type Objectif = {
   objectif_id: number;
   type_objectif: string;
+  statut_objectif?: string | null;
   date_debut?: string | null;
   date_fin?: string | null;
   actif_unique?: boolean | null;
@@ -160,6 +168,7 @@ export type ProgressionPhoto = {
   type_photo?: string | null;
   image_path?: string | null;
   image_url?: string | null;
+  photo_url?: string | null;
   url?: string | null;
   prise_le?: string | null;
   commentaire?: string | null;
@@ -196,6 +205,11 @@ export type ExerciceFilters = {
   body_parts: string[];
   target_muscles: string[];
   equipements: string[];
+};
+
+export type SeancesFilters = {
+  types_entrainement: string[];
+  niveaux_experience: string[];
 };
 
 export type Aliment = {
@@ -355,4 +369,30 @@ export type ControleQualite = {
   code_controle?: string | null;
   description?: string | null;
   cree_le?: string | null;
+};
+
+export type QualityFilterOptions = {
+  niveaux: string[];
+  decisions: string[];
+  entites: string[];
+  sources: Array<{ id: number; nom: string }>;
+  lots: Array<{ id: number; nom: string }>;
+};
+
+export type EtlCompareChange = {
+  lot: { id: number; nom: string };
+  source: { id: number; nom: string };
+  entite: string;
+  ref_externe?: string | null;
+  raw?: { id?: number; payload_json?: unknown } | null;
+  staging?: {
+    id?: number;
+    payload_normalise_json?: unknown;
+    source_payload_json?: unknown;
+    statut_validation?: string | null;
+    code_rejet_potentiel?: string | null;
+    est_parseable?: boolean | null;
+  } | null;
+  quality_controls: ControleQualite[];
+  has_changes: boolean;
 };

@@ -26,7 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <nav>
           {visibleItems.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
             return (
               <Link key={item.href} className={active ? "nav-link active" : "nav-link"} href={item.href}>
                 <Icon size={17} />

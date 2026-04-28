@@ -10,6 +10,7 @@ import type { Column } from "@/src/components/ui/data-table";
 import { useDateRange } from "@/src/hooks/use-date-range";
 import { usePagedApi } from "@/src/hooks/use-paged-api";
 import { compactDate, formatDate, formatNumber } from "@/src/lib/format";
+import { MESURE_BIOMETRIQUE_FIELDS } from "@/src/lib/payload";
 import type { MesureBiometrique } from "@/src/types/domain";
 import { AddEntryModal, ListPage } from "./_shared";
 
@@ -40,7 +41,7 @@ export function BiometriePage() {
   const trend = rows.slice().reverse().map((row) => ({ ...row, label: compactDate(row.mesure_le) }));
   const chart = (
     <div className="chart-grid">
-      <ChartCard title="Tendance poids / IMC">
+      <ChartCard title="Tendance poids / IMC" expandable data={trend}>
         <LineSeries
           data={trend}
           xKey="label"
@@ -50,7 +51,7 @@ export function BiometriePage() {
           ]}
         />
       </ChartCard>
-      <ChartCard title="Masse grasse & hydratation">
+      <ChartCard title="Masse grasse & hydratation" expandable data={trend}>
         <LineSeries
           data={trend}
           xKey="label"
@@ -60,7 +61,7 @@ export function BiometriePage() {
           ]}
         />
       </ChartCard>
-      <ChartCard title="Frequence cardiaque">
+      <ChartCard title="Frequence cardiaque" expandable data={trend}>
         <LineSeries
           data={trend}
           xKey="label"
@@ -90,14 +91,15 @@ export function BiometriePage() {
         open={adding}
         onClose={() => setAdding(false)}
         title="Nouvelle mesure biometrique"
-        path="/api/mesures-biometriques"
+        path="/api/me/mesures-biometriques"
         invalidateKey="/api/me/mesures-biometriques"
+        cleanOptions={MESURE_BIOMETRIQUE_FIELDS}
         initialValues={{ mesure_le: new Date().toISOString().slice(0, 16) }}
         fields={[
           { name: "mesure_le", label: "Date", type: "datetime-local", required: true },
           { name: "poids_kg", label: "Poids (kg)", type: "number", step: "0.1" },
           { name: "taille_cm", label: "Taille (cm)", type: "number", step: "0.1" },
-          { name: "imc", label: "IMC", type: "number", step: "0.01" },
+          { name: "imc", label: "IMC (optionnel)", type: "number", step: "0.01", placeholder: "Calcule automatiquement si possible" },
           { name: "taux_masse_grasse", label: "Masse grasse (%)", type: "number", step: "0.1" },
           { name: "bpm_repos", label: "BPM repos", type: "number" },
           { name: "bpm_moyen", label: "BPM moyen", type: "number" },

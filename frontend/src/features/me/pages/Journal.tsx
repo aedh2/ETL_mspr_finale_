@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { BarSeries } from "@/src/components/charts/BarSeries";
 import { PieSeries } from "@/src/components/charts/PieSeries";
 import { ChartCard } from "@/src/components/ui/cards";
@@ -23,8 +24,8 @@ export function JournalPage() {
       header: "Aliment / plat",
       render: (row) =>
         row.plat_id ? (
-          <Link className="row-link" href={`/me/nutrition/plats/${row.plat_id}`}>
-            {row.aliment_nom_libre || `Plat #${row.plat_id}`}
+          <Link className="row-open-hint" href={`/me/nutrition/plats/${row.plat_id}`}>
+            {row.aliment_nom_libre || `Plat #${row.plat_id}`} <ChevronRight size={14} />
           </Link>
         ) : (
           row.aliment_nom_libre || `Ref #${row.aliment_id || "N/A"}`
@@ -44,10 +45,10 @@ export function JournalPage() {
 
   const chart = (
     <div className="chart-grid">
-      <ChartCard title="Calories par jour">
+      <ChartCard title="Calories par jour" expandable data={caloriesData}>
         <BarSeries data={caloriesData} xKey="label" series={[{ key: "calories", label: "Calories", color: "#0f766e" }]} />
       </ChartCard>
-      <ChartCard title="Repartition par repas">
+      <ChartCard title="Repartition par repas" expandable data={repartition as Record<string, unknown>[]}>
         <PieSeries data={repartition} dataKey="nb" nameKey="type_repas" />
       </ChartCard>
     </div>

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import select
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -18,40 +19,20 @@ from app.core.security import (
     decode_token,
     hash_password_pbkdf2_sha256,
 )
-from app.db.models import Utilisateur
+from app.db.models import Organisation, Utilisateur
 from app.db.session import get_db
 from app.modules.resources import serialize_model
 from app.schemas.auth import (
     ForgotPasswordRequest,
     LoginRequest,
+    RegisterRequest,
     ResetPasswordRequest,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _token_response(user: Utilisateur) -> dict:
-    settings = get_settings()
-    token = create_token(
-        str(user.utilisateur_id),
-        "access",
-        timedelta(minutes=settings.access_token_minutes),
-        {"role": user.role},
-    )
-    return {"data": {"access_token": token, "token_type": "bearer"}}
-
-
-@router.post("/login")
-@limiter.limit("10/minute")
-def login(
-    request: Request,
-    payload: LoginRequest,
-    response: Response,
-    db: Session = Depends(get_db),
-) -> dict:
-    user = authenticate_user(db, payload.identifiant, payload.mot_de_passe)
-    if not user:
-        raise ApiError(401, "unauthorized", "Identifiants invalides.")
+def _set_refresh_cookie(response: Response, user: Utilisateur) -> None:
     settings = get_settings()
     refresh_token = create_token(
         str(user.utilisateur_id),
@@ -67,7 +48,92 @@ def login(
         samesite="strict",
         max_age=settings.refresh_token_days * 24 * 60 * 60,
     )
+
+
+def _token_response(user: Utilisateur, *, include_user: bool = False) -> dict:
+    settings = get_settings()
+    token = create_token(
+        str(user.utilisateur_id),
+        "access",
+        timedelta(minutes=settings.access_token_minutes),
+        {"role": user.role},
+    )
+    data = {"access_token": token, "token_type": "bearer"}
+    if include_user:
+        data["user"] = serialize_model(user)
+    return {"data": data}
+
+
+@router.post("/login")
+@limiter.limit("10/minute")
+def login(
+    request: Request,
+    payload: LoginRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> dict:
+    user = authenticate_user(db, payload.identifiant, payload.mot_de_passe)
+    if not user:
+        raise ApiError(401, "unauthorized", "Identifiants invalides.")
+    _set_refresh_cookie(response, user)
     return _token_response(user)
+
+
+@router.post("/register", status_code=201)
+@limiter.limit("10/minute")
+def register(
+    request: Request,
+    payload: RegisterRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> dict:
+    if len(payload.mot_de_passe) < 6:
+        raise ApiError(422, "validation_error", "Le mot de passe doit contenir au moins 6 caractères.")
+
+    existing_user = db.execute(
+        select(Utilisateur).where(
+            or_(
+                Utilisateur.nom_utilisateur == payload.nom_utilisateur,
+                Utilisateur.email == payload.email,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing_user:
+        raise ApiError(409, "conflict", "Cet identifiant ou cet email est déjà utilisé.")
+
+    organisation_id = payload.organisation_id
+    if organisation_id is not None:
+        if db.get(Organisation, organisation_id) is None:
+            raise ApiError(422, "validation_error", "Organisation introuvable.")
+    elif db.get(Organisation, 1) is not None:
+        organisation_id = 1
+
+    now = datetime.utcnow()
+    user = Utilisateur(
+        organisation_id=organisation_id,
+        nom_utilisateur=payload.nom_utilisateur,
+        prenom=payload.prenom or None,
+        nom=payload.nom or None,
+        email=payload.email,
+        date_naissance=payload.date_naissance,
+        genre=payload.genre or "Inconnu",
+        taille_cm=payload.taille_cm,
+        role="UTILISATEUR",
+        statut="ACTIF",
+        mot_de_passe_hash=hash_password_pbkdf2_sha256(payload.mot_de_passe),
+        cree_le=now,
+        modifie_le=now,
+    )
+    try:
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, "conflict", "Cet identifiant ou cet email est déjà utilisé.")
+
+    _set_refresh_cookie(response, user)
+    return _token_response(user, include_user=True)
 
 
 @router.post("/logout")

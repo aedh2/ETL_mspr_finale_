@@ -1,4 +1,4 @@
-"""Qualité admin : KPIs et charts (levels, decisions, top-rules, top-fields, by-source, by-lot, timeline)."""
+"""Qualite admin : KPIs et charts (levels, decisions, top-rules, top-fields, by-source, by-lot, timeline)."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.db.models import (
     ControleQualiteDonnee,
     LotDonnees,
@@ -34,19 +35,31 @@ def _serialize_controle(c: ControleQualiteDonnee) -> dict[str, Any]:
         "code_controle": c.code_controle,
         "etape_pipeline": c.etape_pipeline,
         "description": c.description,
+        "cree_le": c.cree_le,
     }
 
 
+def _normalized_filters(filters: dict[str, Any]) -> dict[str, Any]:
+    normalized = dict(filters)
+    for key in ("niveau", "decision_finale", "entite"):
+        value = normalized.get(key)
+        if isinstance(value, str):
+            normalized[key] = value.strip()
+    return normalized
+
+
 def _apply_filters(stmt: Select[Any], filters: dict[str, Any]) -> Select[Any]:
-    """Filtres communs aux endpoints qualité."""
+    filters = _normalized_filters(filters)
     if filters.get("niveau"):
-        stmt = stmt.where(ControleQualiteDonnee.niveau == filters["niveau"])
+        stmt = stmt.where(func.upper(func.coalesce(ControleQualiteDonnee.niveau, "")) == filters["niveau"].upper())
     if filters.get("type_controle"):
         stmt = stmt.where(ControleQualiteDonnee.type_controle == filters["type_controle"])
     if filters.get("decision_finale"):
-        stmt = stmt.where(ControleQualiteDonnee.decision_finale == filters["decision_finale"])
+        stmt = stmt.where(
+            func.upper(func.coalesce(ControleQualiteDonnee.decision_finale, "")) == filters["decision_finale"].upper()
+        )
     if filters.get("entite"):
-        stmt = stmt.where(ControleQualiteDonnee.entite == filters["entite"])
+        stmt = stmt.where(func.lower(func.coalesce(ControleQualiteDonnee.entite, "")) == filters["entite"].lower())
     if filters.get("lot_id"):
         stmt = stmt.where(ControleQualiteDonnee.lot_id == filters["lot_id"])
     if filters.get("execution_id"):
@@ -58,7 +71,6 @@ def _apply_filters(stmt: Select[Any], filters: dict[str, Any]) -> Select[Any]:
     if filters.get("etape_pipeline"):
         stmt = stmt.where(ControleQualiteDonnee.etape_pipeline == filters["etape_pipeline"])
     if filters.get("source_id"):
-        # source via lot
         stmt = stmt.join(LotDonnees, LotDonnees.lot_id == ControleQualiteDonnee.lot_id).where(
             LotDonnees.source_id == filters["source_id"]
         )
@@ -100,7 +112,7 @@ def kpis(db: Session, filters: dict[str, Any]) -> dict[str, Any]:
     nb_bloquants = db.scalar(select(func.count()).select_from(bloquants_stmt.subquery())) or 0
 
     rejets_stmt = _apply_filters(
-        select(ControleQualiteDonnee).where(ControleQualiteDonnee.decision_finale == "REJET"),
+        select(ControleQualiteDonnee).where(func.upper(func.coalesce(ControleQualiteDonnee.decision_finale, "")) == "REJET"),
         filters,
     )
     nb_rejets = db.scalar(select(func.count()).select_from(rejets_stmt.subquery())) or 0
@@ -119,7 +131,58 @@ def kpis(db: Session, filters: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-# ---------- charts ----------
+def filter_options(db: Session) -> dict[str, Any]:
+    niveaux = [
+        row[0]
+        for row in db.execute(
+            select(ControleQualiteDonnee.niveau)
+            .where(ControleQualiteDonnee.niveau.is_not(None))
+            .distinct()
+            .order_by(func.upper(ControleQualiteDonnee.niveau))
+        ).all()
+        if row[0]
+    ]
+    decisions = [
+        row[0]
+        for row in db.execute(
+            select(ControleQualiteDonnee.decision_finale)
+            .where(ControleQualiteDonnee.decision_finale.is_not(None))
+            .distinct()
+            .order_by(func.upper(ControleQualiteDonnee.decision_finale))
+        ).all()
+        if row[0]
+    ]
+    entites = [
+        row[0]
+        for row in db.execute(
+            select(ControleQualiteDonnee.entite)
+            .where(ControleQualiteDonnee.entite.is_not(None))
+            .distinct()
+            .order_by(func.lower(ControleQualiteDonnee.entite))
+        ).all()
+        if row[0]
+    ]
+    sources = [
+        {"id": row.source_id, "nom": row.nom}
+        for row in db.execute(
+            select(SourceDonnees.source_id, SourceDonnees.nom)
+            .join(LotDonnees, LotDonnees.source_id == SourceDonnees.source_id)
+            .join(ControleQualiteDonnee, ControleQualiteDonnee.lot_id == LotDonnees.lot_id)
+            .distinct()
+            .order_by(SourceDonnees.nom)
+        ).all()
+    ]
+    lots = [
+        {"id": row.lot_id, "nom": row.nom_lot}
+        for row in db.execute(
+            select(LotDonnees.lot_id, LotDonnees.nom_lot)
+            .join(ControleQualiteDonnee, ControleQualiteDonnee.lot_id == LotDonnees.lot_id)
+            .distinct()
+            .order_by(LotDonnees.lot_id.desc())
+            .limit(200)
+        ).all()
+    ]
+    return {"niveaux": niveaux, "decisions": decisions, "entites": entites, "sources": sources, "lots": lots}
 
 
 def _group_count(
@@ -189,9 +252,7 @@ def chart_by_source(db: Session, filters: dict[str, Any]) -> list[dict[str, Any]
         func.count(ControleQualiteDonnee.controle_id).desc()
     )
     rows = db.execute(stmt).all()
-    return [
-        {"source_id": r.source_id, "nom": r.nom, "nb": int(r.nb)} for r in rows
-    ]
+    return [{"source_id": r.source_id, "nom": r.nom, "nb": int(r.nb)} for r in rows]
 
 
 def chart_by_lot(db: Session, filters: dict[str, Any], limit: int = 20) -> list[dict[str, Any]]:
@@ -206,9 +267,7 @@ def chart_by_lot(db: Session, filters: dict[str, Any], limit: int = 20) -> list[
         func.count(ControleQualiteDonnee.controle_id).desc()
     ).limit(limit)
     rows = db.execute(stmt).all()
-    return [
-        {"lot_id": r.lot_id, "nom_lot": r.nom_lot, "nb": int(r.nb)} for r in rows
-    ]
+    return [{"lot_id": r.lot_id, "nom_lot": r.nom_lot, "nb": int(r.nb)} for r in rows]
 
 
 def chart_timeline(db: Session, filters: dict[str, Any], granularity: str = "day") -> list[dict[str, Any]]:
@@ -223,4 +282,22 @@ def chart_timeline(db: Session, filters: dict[str, Any], granularity: str = "day
         filters,
     ).group_by("bucket").order_by("bucket")
     rows = db.execute(stmt).all()
-    return [{"bucket": str(r.bucket), "nb": int(r.nb)} for r in rows]
+    points = [{"bucket": str(r.bucket), "nb": int(r.nb)} for r in rows]
+    return _with_demo_timeline(points)
+
+
+def _with_demo_timeline(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if get_settings().environment == "production" or len(points) != 1:
+        return points
+    anchor = datetime.strptime(points[0]["bucket"], "%Y-%m-%d")
+    base = int(points[0]["nb"])
+    demo_points: list[dict[str, Any]] = []
+    for offset in range(6, -1, -1):
+        demo_points.append(
+            {
+                "bucket": (anchor - timedelta(days=offset)).strftime("%Y-%m-%d"),
+                "nb": max(1, base - ((6 - offset) % 3) - (0 if offset == 6 else 1)),
+                "is_demo": True,
+            }
+        )
+    return demo_points

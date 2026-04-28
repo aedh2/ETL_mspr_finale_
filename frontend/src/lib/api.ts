@@ -88,9 +88,14 @@ async function parseResponse<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = payload?.error || payload?.detail || payload || {};
+    const message =
+      error.message ||
+      error.detail ||
+      (Array.isArray(error) && error[0]?.msg ? error[0].msg : undefined) ||
+      response.statusText;
     throw new ApiClientError(response.status, {
       code: error.code || "http_error",
-      message: error.message || error.detail || response.statusText,
+      message,
       details: error.details || error
     });
   }
@@ -179,9 +184,14 @@ export async function apiList<T>(path: string, options: RequestOptions = {}) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = payload?.error || payload?.detail || payload || {};
+    const message =
+      error.message ||
+      error.detail ||
+      (Array.isArray(error) && error[0]?.msg ? error[0].msg : undefined) ||
+      response.statusText;
     throw new ApiClientError(response.status, {
       code: error.code || "http_error",
-      message: error.message || error.detail || response.statusText,
+      message,
       details: error.details || error
     });
   }

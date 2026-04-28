@@ -86,6 +86,7 @@ class ObjectifUtilisateur(Base, TimestampMixin):
     date_debut: Mapped[date | None] = mapped_column(Date)
     date_fin: Mapped[date | None] = mapped_column(Date)
     actif_unique: Mapped[bool] = mapped_column(Boolean, default=True)
+    statut_objectif: Mapped[str | None] = mapped_column(String(30), default="EN_COURS")
     commentaire: Mapped[str | None] = mapped_column(Text)
 
 

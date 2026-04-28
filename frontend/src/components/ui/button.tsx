@@ -5,5 +5,5 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 export function Button({ className = "", variant = "primary", ...props }: ButtonProps) {
-  return <button className={`button button-${variant} ${className}`} {...props} />;
+  return <button type={props.type || "button"} className={`button button-${variant} ${className}`} {...props} />;
 }

@@ -2,7 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -13,8 +14,10 @@ import { Modal } from "@/src/components/ui/modal";
 import type { Column } from "@/src/components/ui/data-table";
 import { usePagedApi } from "@/src/hooks/use-paged-api";
 import { apiRequest } from "@/src/lib/api";
+import { useAuth } from "@/src/features/auth/auth-provider";
 import type { Role, User } from "@/src/types/domain";
-import { CrudList, DeleteDialog, Page, RowActions, normalizeForm } from "./_shared";
+import { cleanPayload, UTILISATEUR_FIELDS } from "@/src/lib/payload";
+import { CrudList, DeleteDialog, Page, RowActions } from "./_shared";
 
 const userSchema = z.object({
   nom_utilisateur: z.string().min(1),
@@ -28,9 +31,11 @@ const userSchema = z.object({
 type UserForm = z.infer<typeof userSchema>;
 
 export function UsersPage() {
+  const router = useRouter();
   const [role, setRole] = useState("");
   const query = usePagedApi<User>("/api/utilisateurs", role ? { role } : {});
-  const rows = query.data?.data || [];
+  const { user: currentUser } = useAuth();
+  const rows = (query.data?.data || []).filter((row) => row.utilisateur_id !== currentUser?.utilisateur_id);
   useEffect(() => {
     query.setPage(1);
   }, [role]);
@@ -41,15 +46,19 @@ export function UsersPage() {
     {
       key: "name",
       header: "Utilisateur",
-      render: (row) => (
-        <Link className="row-link" href={`/admin/utilisateurs/${row.utilisateur_id}`}>
-          {row.nom_utilisateur}
-        </Link>
-      )
+      render: (row) => row.nom_utilisateur
     },
     { key: "email", header: "Email", render: (row) => row.email || "N/A" },
     { key: "role", header: "Role", render: (row) => <StatusBadge value={row.role} /> },
     { key: "statut", header: "Statut", render: (row) => <StatusBadge value={row.statut} /> },
+    {
+      key: "open",
+      header: "",
+      align: "right",
+      headerClassName: "row-open-cell",
+      cellClassName: "row-open-cell",
+      render: () => <span className="row-open-hint">Voir detail <ChevronRight size={14} /></span>
+    },
     {
       key: "actions",
       header: "",
@@ -67,7 +76,7 @@ export function UsersPage() {
           <option value="SUPER_ADMIN">Super admin</option>
         </Select>
       </div>
-      <CrudList query={query} rows={rows} columns={columns} getRowKey={(row) => row.utilisateur_id} />
+      <CrudList query={query} rows={rows} columns={columns} getRowKey={(row) => row.utilisateur_id} onRowClick={(row) => router.push(`/admin/utilisateurs/${row.utilisateur_id}`)} />
       <UserModal user={editing} onClose={() => setEditing(null)} />
       <DeleteDialog
         path="/api/utilisateurs"
@@ -96,18 +105,11 @@ function UserModal({ user, onClose }: { user: User | null; onClose: () => void }
     }
   });
   const mutation = useMutation({
-    mutationFn: (values: UserForm) => {
-      const body: Record<string, unknown> = { ...values };
-      if (body.organisation_id === "" || body.organisation_id == null) {
-        delete body.organisation_id;
-      } else {
-        body.organisation_id = Number(body.organisation_id);
-      }
-      return apiRequest(`/api/utilisateurs${isNew ? "" : `/${user?.utilisateur_id}`}`, {
+    mutationFn: (values: UserForm) =>
+      apiRequest(`/api/utilisateurs${isNew ? "" : `/${user?.utilisateur_id}`}`, {
         method: isNew ? "POST" : "PATCH",
-        body: normalizeForm(body)
-      });
-    },
+        body: cleanPayload(values, UTILISATEUR_FIELDS)
+      }),
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ["/api/utilisateurs"] });
       onClose();
@@ -129,7 +131,7 @@ function UserModal({ user, onClose }: { user: User | null; onClose: () => void }
         </Field>
         <Field label="Statut"><Input {...form.register("statut")} /></Field>
         <Field label="Organisation ID"><Input type="number" {...form.register("organisation_id")} /></Field>
-        {mutation.isError ? <div className="form-error">{mutation.error.message}</div> : null}
+        {mutation.isError ? <div className="form-error">{mutation.error?.message || "Une erreur est survenue."}</div> : null}
         <div className="form-actions">
           <Button variant="secondary" type="button" onClick={onClose}>Annuler</Button>
           <Button type="submit" disabled={mutation.isPending}>Enregistrer</Button>

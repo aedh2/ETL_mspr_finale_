@@ -13,23 +13,17 @@ import type { AdminDashboard } from "@/src/types/domain";
 import { Page } from "./_shared";
 
 type QualityBySource = { source_id: number; nom: string; qualite_moy: number | null; nb_executions: number };
-type RejectsByLot = { lot_id: number; nom_lot: string; nb_rejets: number };
-type ImportsVolume = { bucket: string; lignes_lues: number; lignes_valides: number; nb_rejets: number };
+type RejectsByLot = { lot_id: number; nom_lot: string; nb_rejets: number; nb_anomalies?: number; value: number };
+type ImportsVolume = { bucket: string; lignes_lues: number; lignes_valides: number; lignes_invalides: number; nb_rejets: number };
 type UsersByOrg = { organisation_id: number; nom: string; nb_users: number };
 type TopRule = { regle_id: number; code_regle: string; severite: string; nb: number };
 
 function useChart<T>(path: string) {
-  return useQuery({
-    queryKey: [path],
-    queryFn: () => apiRequest<T>(path)
-  });
+  return useQuery({ queryKey: [path], queryFn: () => apiRequest<T>(path) });
 }
 
 export function AdminDashboardPage() {
-  const dashboard = useQuery({
-    queryKey: ["admin-dashboard"],
-    queryFn: () => apiRequest<AdminDashboard>("/api/admin/dashboard")
-  });
+  const dashboard = useQuery({ queryKey: ["admin-dashboard"], queryFn: () => apiRequest<AdminDashboard>("/api/admin/dashboard") });
   const qualityBySource = useChart<QualityBySource[]>("/api/admin/dashboard/charts/quality-by-source");
   const rejectsByLot = useChart<RejectsByLot[]>("/api/admin/dashboard/charts/rejects-by-lot");
   const importsVolume = useChart<ImportsVolume[]>("/api/admin/dashboard/charts/imports-volume");
@@ -40,9 +34,10 @@ export function AdminDashboardPage() {
   if (dashboard.isError) return <ErrorState message={dashboard.error.message} onRetry={() => dashboard.refetch()} />;
   const data = dashboard.data;
 
-  const importsData = (importsVolume.data || []).map((row) => ({
+  const importsData = (importsVolume.data || []).map((row) => ({ ...row, label: compactDate(row.bucket) }));
+  const rejectsData = (rejectsByLot.data || []).map((row) => ({
     ...row,
-    label: compactDate(row.bucket)
+    label: row.nb_rejets > 0 ? "Rejets" : "Anomalies"
   }));
 
   return (
@@ -56,45 +51,42 @@ export function AdminDashboardPage() {
       </div>
 
       <div className="chart-grid">
-        <ChartCard title="Qualite par source">
+        <ChartCard title="Qualite par source" expandable data={qualityBySource.data || []} empty={!qualityBySource.data?.length}>
           <BarSeries
             data={(qualityBySource.data || []).map((row) => ({ ...row, qualite: row.qualite_moy ?? 0 }))}
             xKey="nom"
             series={[{ key: "qualite", label: "Qualite moyenne (%)", color: "#0f766e" }]}
           />
         </ChartCard>
-        <ChartCard title="Top lots avec rejets">
+        <ChartCard title="Top lots avec rejets" subtitle="Basculera en anomalies si aucun rejet n'est present" expandable data={rejectsData} empty={!rejectsData.length}>
           <BarSeries
-            data={rejectsByLot.data || []}
+            data={rejectsData}
             xKey="nom_lot"
-            series={[{ key: "nb_rejets", label: "Rejets", color: "#dc2626" }]}
+            series={[{ key: "value", label: "Volume", color: "#dc2626" }]}
           />
         </ChartCard>
       </div>
 
       <div className="chart-grid">
-        <ChartCard title="Volume d'imports (90j)">
+        <ChartCard title="Volume d'imports (90j)" expandable data={importsData} empty={!importsData.length}>
           <LineSeries
             data={importsData}
             xKey="label"
             series={[
               { key: "lignes_lues", label: "Lues", color: "#2563eb" },
               { key: "lignes_valides", label: "Valides", color: "#0f766e" },
+              { key: "lignes_invalides", label: "Invalides", color: "#b54708" },
               { key: "nb_rejets", label: "Rejets", color: "#dc2626" }
             ]}
           />
         </ChartCard>
-        <ChartCard title="Utilisateurs par organisation">
+        <ChartCard title="Utilisateurs par organisation" expandable data={usersByOrg.data || []} empty={!usersByOrg.data?.length}>
           <PieSeries data={usersByOrg.data || []} dataKey="nb_users" nameKey="nom" />
         </ChartCard>
       </div>
 
-      <ChartCard title="Top regles declenchees">
-        <BarSeries
-          data={topRules.data || []}
-          xKey="code_regle"
-          series={[{ key: "nb", label: "Occurrences", color: "#7c3aed" }]}
-        />
+      <ChartCard title="Top regles declenchees" expandable data={topRules.data || []} empty={!topRules.data?.length}>
+        <BarSeries data={topRules.data || []} xKey="code_regle" series={[{ key: "nb", label: "Occurrences", color: "#2563eb" }]} />
       </ChartCard>
     </Page>
   );

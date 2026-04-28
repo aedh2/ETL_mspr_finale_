@@ -12,7 +12,7 @@ services:
       - "127.0.0.1:${DB_PORT:-3306}:3306"
     volumes:
       - healthai_db_data:/var/lib/mysql
-      - "./backend/healthai_coaching bdd remplite.sql:/docker-entrypoint-initdb.d/001-healthai.sql:ro"
+      - "../healthai_coaching bdd remplite.sql:/docker-entrypoint-initdb.d/001-healthai.sql:ro"
     healthcheck:
       test: ["CMD", "mariadb-admin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root}"]
       interval: 10s

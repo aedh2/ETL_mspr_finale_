@@ -49,6 +49,14 @@ def testing_session_factory() -> sessionmaker[Session]:
                     statut="ACTIF",
                     mot_de_passe_hash=hash_password_pbkdf2_sha256("admin-secret"),
                 ),
+                Utilisateur(
+                    organisation_id=org.organisation_id,
+                    nom_utilisateur="superadmin",
+                    email="superadmin@example.test",
+                    role="SUPER_ADMIN",
+                    statut="ACTIF",
+                    mot_de_passe_hash=hash_password_pbkdf2_sha256("superadmin-secret"),
+                ),
             ]
         )
         session.commit()
@@ -101,6 +109,25 @@ def test_login_me_and_refresh_use_french_contract(client: TestClient):
     refreshed = client.post("/api/auth/refresh")
     assert refreshed.status_code == 200
     assert refreshed.json()["data"]["token_type"] == "bearer"
+
+
+def test_health_and_openapi(client: TestClient):
+    assert client.get("/health").status_code == 200
+    response = client.get("/api/openapi.json")
+    assert response.status_code == 200
+    assert "paths" in response.json()
+
+
+def test_profile_and_dashboards_smoke(client: TestClient):
+    user_headers = auth_headers(client, "alice", "secret")
+    admin_headers = auth_headers(client)
+    super_headers = auth_headers(client, "superadmin", "superadmin-secret")
+
+    assert client.get("/api/me/profile", headers=user_headers).status_code == 200
+    assert client.get("/api/me/dashboard", headers=user_headers).status_code == 200
+    assert client.get("/api/admin/dashboard/kpis", headers=admin_headers).status_code == 200
+    assert client.get("/api/admin/qualite/kpis", headers=admin_headers).status_code == 200
+    assert client.get("/api/super-admin/monitoring/etl", headers=super_headers).status_code == 200
 
 
 def test_collection_response_is_paginated(client: TestClient):

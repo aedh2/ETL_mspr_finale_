@@ -5,17 +5,19 @@ export function Modal({
   title,
   open,
   onClose,
-  children
+  children,
+  className = ""
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  className?: string;
 }) {
   if (!open) return null;
   return (
-    <div className="modal-backdrop" role="presentation">
-      <section className="modal" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="modal-backdrop" role="presentation" onClick={onClose}>
+      <section className={`modal ${className}`.trim()} role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
         <header>
           <h2>{title}</h2>
           <Button variant="ghost" onClick={onClose} aria-label="Fermer">

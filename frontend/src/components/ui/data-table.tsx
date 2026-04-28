@@ -5,18 +5,24 @@ export type Column<T> = {
   header: string;
   render: (row: T) => React.ReactNode;
   align?: "right" | "left";
+  cellClassName?: string;
+  headerClassName?: string;
 };
 
 export function DataTable<T>({
   columns,
   rows,
   getRowKey,
-  emptyLabel
+  emptyLabel,
+  onRowClick,
+  rowClassName
 }: {
   columns: Column<T>[];
   rows: T[];
   getRowKey: (row: T) => React.Key;
   emptyLabel?: string;
+  onRowClick?: (row: T) => void;
+  rowClassName?: string;
 }) {
   if (!rows.length) {
     return <EmptyState label={emptyLabel} />;
@@ -27,7 +33,7 @@ export function DataTable<T>({
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} className={column.align === "right" ? "align-right" : undefined}>
+              <th key={column.key} className={[column.align === "right" ? "align-right" : "", column.headerClassName || ""].filter(Boolean).join(" ")}>
                 {column.header}
               </th>
             ))}
@@ -35,9 +41,19 @@ export function DataTable<T>({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={getRowKey(row)}>
+            <tr
+              key={getRowKey(row)}
+              className={`${onRowClick ? "row-clickable" : ""}${rowClassName ? ` ${rowClassName}` : ""}`}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+            >
               {columns.map((column) => (
-                <td key={column.key} className={column.align === "right" ? "align-right" : undefined}>
+                <td
+                  key={column.key}
+                  className={[
+                    column.align === "right" ? "align-right" : "",
+                    column.cellClassName || "",
+                  ].filter(Boolean).join(" ")}
+                >
                   {column.render(row)}
                 </td>
               ))}

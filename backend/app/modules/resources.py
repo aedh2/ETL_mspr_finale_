@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Body, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field, create_model, model_validator
 from sqlalchemy import Column, Select, func, select
 from sqlalchemy.exc import IntegrityError
@@ -21,7 +21,7 @@ from app.core.pagination import (
     pagination_params,
 )
 from app.core.security import current_user, require_roles
-from app.db.models import Utilisateur
+from app.db.models import Aliment, Organisation, SourceDonnees, Utilisateur
 from app.db.session import get_db
 
 
@@ -49,17 +49,29 @@ MEDIA_PATH_RULES: dict[tuple[str, str], tuple[str, str]] = {
     ("exercice", "gif_720_path"): ("exercises", "gif_720_url"),
     ("exercice", "gif_1080_path"): ("exercises", "gif_1080_url"),
     ("organisation", "image_path"): ("organisations", "image_url"),
-    ("progression_photo", "image_path"): ("progression", "image_url"),
+    ("progression_photo", "image_path"): ("progression", "photo_url"),
 }
 
 
 def media_url(kind: str, value: str | None) -> str | None:
     if not value:
         return None
+    # Handle already-formed URLs
     if value.startswith(("http://", "https://", "/media/")):
         return value
+    # Normalize Windows paths to forward slashes
+    normalized = value.replace("\\", "/")
+    source_markers = {
+        "exercises": "exercisedb_v1_sample/",
+        "organisations": "organisme/",
+        "progression": "before after/",
+    }
+    marker = source_markers.get(kind)
+    if marker and marker in normalized:
+        normalized = normalized.split(marker, 1)[1]
+    normalized = normalized.lstrip("/")
     base = get_settings().media_base_url.rstrip("/")
-    return f"{base}/media/{kind}/{value.lstrip('/')}"
+    return f"{base}/media/{kind}/{normalized}"
 
 
 def serialize_model(obj: Any, hide_sensitive: bool = True) -> dict[str, Any]:
@@ -71,7 +83,11 @@ def serialize_model(obj: Any, hide_sensitive: bool = True) -> dict[str, Any]:
         rule = MEDIA_PATH_RULES.get((table_name, column.name))
         if rule:
             kind, url_field = rule
-            data[url_field] = media_url(kind, data[column.name])
+            url = media_url(kind, data[column.name])
+            data[url_field] = url
+            if table_name == "progression_photo" and column.name == "image_path":
+                # Backward-compatible alias: old frontend code used image_url.
+                data["image_url"] = url
     if hide_sensitive:
         data.pop("mot_de_passe_hash", None)
     return data
@@ -95,11 +111,19 @@ def build_schema(name: str, model: type, *, partial: bool) -> type[BaseModel]:
         default = None if partial or column.nullable or column.default is not None else ...
         fields[column.name] = (annotation, default)
 
-    return create_model(
+    schema = create_model(
         name,
         __config__=ConfigDict(extra="ignore", from_attributes=True),
         **fields,
     )
+    # Fix ForwardRef serialization by properly setting module context
+    schema.__module__ = __name__
+    # Rebuild the model to resolve any forward references
+    try:
+        schema.model_rebuild()
+    except Exception:
+        pass  # If rebuild fails, continue anyway
+    return schema
 
 
 class JournalAlimentaireCreate(BaseModel):
@@ -187,6 +211,11 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
         actif: str | None = None,
         severite: str | None = None,
         entite: str | None = None,
+        body_part_principale: str | None = None,
+        muscle_cible_principal: str | None = None,
+        equipement_principal: str | None = None,
+        categorie: str | None = None,
+        organisation_id: int | None = None,
         db: Session = Depends(get_db),
         user: Utilisateur = Depends(current_user),
     ) -> dict[str, Any]:
@@ -208,6 +237,16 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
         if entite and hasattr(config.model, "entite"):
             stmt = stmt.where(getattr(config.model, "entite") == entite)
             extra_filters["entite"] = entite
+        for field, value in {
+            "body_part_principale": body_part_principale,
+            "muscle_cible_principal": muscle_cible_principal,
+            "equipement_principal": equipement_principal,
+            "categorie": categorie,
+            "organisation_id": organisation_id,
+        }.items():
+            if value not in (None, "") and hasattr(config.model, field):
+                stmt = stmt.where(getattr(config.model, field) == value)
+                extra_filters[field] = value
         stmt = apply_search(stmt, config.model, pagination, searchable=config.searchable_fields)
         stmt = apply_sort(stmt, config.model, pagination, sortable=sortable, default_field=config.pk)
         total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
@@ -235,13 +274,15 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
 
     @router.post("", status_code=201)
     def create_item(
-        payload: create_schema,  # type: ignore[valid-type]
+        payload: Any = Body(default=None),
         db: Session = Depends(get_db),
         user: Utilisateur = Depends(current_user),
     ) -> dict[str, Any]:
         if user.role not in CRUD_ROLES and not config.owner_field:
             raise ApiError(403, "forbidden", "Acces refuse.")
-        data = payload.model_dump(exclude_unset=True)
+        # Validate payload using the schema
+        validated = create_schema(**payload) if isinstance(payload, dict) else payload
+        data = validated.model_dump(exclude_unset=True)
         if user.role == "UTILISATEUR" and config.owner_field:
             data[config.owner_field] = user.utilisateur_id
         data.setdefault("cree_le", datetime.utcnow())
@@ -258,18 +299,20 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
     @router.patch("/{item_id}")
     def update_item(
         item_id: int,
-        payload: update_schema,  # type: ignore[valid-type]
+        payload: Any = Body(default=None),
         db: Session = Depends(get_db),
         user: Utilisateur = Depends(current_user),
     ) -> dict[str, Any]:
         if user.role not in CRUD_ROLES and not config.owner_field:
             raise ApiError(403, "forbidden", "Acces refuse.")
+        # Validate payload using the schema
+        validated = update_schema(**payload) if isinstance(payload, dict) else payload
         item = db.get(config.model, item_id)
         if not item:
             raise ApiError(404, "not_found", "Ressource introuvable.")
         if user.role == "UTILISATEUR" and config.owner_field and getattr(item, config.owner_field) != user.utilisateur_id:
             raise ApiError(403, "forbidden", "Ressource non autorisee.")
-        for key, value in payload.model_dump(exclude_unset=True).items():
+        for key, value in validated.model_dump(exclude_unset=True).items():
             if user.role == "UTILISATEUR" and config.owner_field and key == config.owner_field:
                 continue
             setattr(item, key, value)
@@ -282,14 +325,16 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
     @router.put("/{item_id}")
     def replace_item(
         item_id: int,
-        payload: create_schema,  # type: ignore[valid-type]
+        payload: Any = Body(default=None),
         db: Session = Depends(get_db),
         _: Utilisateur = Depends(require_roles(*CRUD_ROLES)),
     ) -> dict[str, Any]:
+        # Validate payload using the schema
+        validated = create_schema(**payload) if isinstance(payload, dict) else payload
         item = db.get(config.model, item_id)
         if not item:
             raise ApiError(404, "not_found", "Ressource introuvable.")
-        for key, value in payload.model_dump(exclude_unset=True).items():
+        for key, value in validated.model_dump(exclude_unset=True).items():
             setattr(item, key, value)
         if hasattr(item, "modifie_le"):
             item.modifie_le = datetime.utcnow()
@@ -297,30 +342,61 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
         db.refresh(item)
         return {"data": serialize_model(item)}
 
-    @router.delete("/{item_id}", status_code=204)
+    @router.delete("/{item_id}")
     def delete_item(
         item_id: int,
-        response: Response,
         db: Session = Depends(get_db),
         user: Utilisateur = Depends(current_user),
-    ) -> None:
+    ) -> dict[str, Any]:
         if user.role not in CRUD_ROLES and not config.owner_field:
             raise ApiError(403, "forbidden", "Acces refuse.")
+        if config.model is Utilisateur and item_id == user.utilisateur_id:
+            raise ApiError(403, "forbidden", "Vous ne pouvez pas supprimer votre propre compte.")
         item = db.get(config.model, item_id)
         if not item:
             raise ApiError(404, "not_found", "Ressource introuvable.")
+        if config.model is Organisation and item_id == user.organisation_id:
+            raise ApiError(409, "conflict", "Impossible de supprimer votre organisation courante.")
         if user.role == "UTILISATEUR" and config.owner_field and getattr(item, config.owner_field) != user.utilisateur_id:
             raise ApiError(403, "forbidden", "Ressource non autorisee.")
         if _has_blocking_dependencies(db, config.model, config.pk, item_id):
             if config.soft_delete_field:
                 setattr(item, config.soft_delete_field, config.soft_delete_value)
                 db.commit()
-                response.status_code = 200
-                return None
-            raise ApiError(409, "conflict", "Suppression refusee: dependances existantes.")
-        db.delete(item)
-        db.commit()
-        return None
+                return {
+                    "data": {
+                        "success": True,
+                        "deleted": False,
+                        "deactivated": True,
+                        "message": _deactivated_message(config.model),
+                    }
+                }
+            raise ApiError(409, "conflict", _blocking_message(config.model))
+        try:
+            db.delete(item)
+            db.commit()
+            return {
+                "data": {
+                    "success": True,
+                    "deleted": True,
+                    "deactivated": False,
+                    "message": _deleted_message(config.model),
+                }
+            }
+        except IntegrityError:
+            db.rollback()
+            if config.soft_delete_field:
+                setattr(item, config.soft_delete_field, config.soft_delete_value)
+                db.commit()
+                return {
+                    "data": {
+                        "success": True,
+                        "deleted": False,
+                        "deactivated": True,
+                        "message": _deactivated_message(config.model),
+                    }
+                }
+            raise ApiError(409, "conflict", _blocking_message(config.model))
 
     return router
 
@@ -335,3 +411,29 @@ def _has_blocking_dependencies(db: Session, model: type, pk: str, value: int) ->
                 if db.execute(exists_stmt).first() is not None:
                     return True
     return False
+
+
+def _deleted_message(model: type) -> str:
+    if model is Aliment:
+        return "Aliment supprime."
+    if model is Organisation:
+        return "Organisation supprimee."
+    if model is SourceDonnees:
+        return "Source supprimee."
+    return "Ressource supprimee."
+
+
+def _deactivated_message(model: type) -> str:
+    if model is SourceDonnees:
+        return "Source liee a des donnees : elle a ete desactivee."
+    return "Ressource desactivee car des dependances existent."
+
+
+def _blocking_message(model: type) -> str:
+    if model is Aliment:
+        return "Impossible de supprimer cet aliment car il est utilise dans un journal alimentaire."
+    if model is Organisation:
+        return "Impossible de supprimer cette organisation car elle contient des utilisateurs."
+    if model is SourceDonnees:
+        return "Impossible de supprimer cette source car elle est liee a des donnees existantes."
+    return "Suppression refusee: dependances existantes."

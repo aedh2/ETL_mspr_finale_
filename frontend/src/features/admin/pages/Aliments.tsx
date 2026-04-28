@@ -13,9 +13,10 @@ import { Modal } from "@/src/components/ui/modal";
 import { useDebouncedValue } from "@/src/hooks/use-debounced-value";
 import { usePagedApi } from "@/src/hooks/use-paged-api";
 import { apiRequest } from "@/src/lib/api";
+import { cleanPayload, ALIMENT_FIELDS } from "@/src/lib/payload";
 import { formatNumber } from "@/src/lib/format";
 import type { Aliment } from "@/src/types/domain";
-import { CrudList, DeleteDialog, Page, RowActions, normalizeForm } from "./_shared";
+import { CrudList, DeleteDialog, Page, RowActions } from "./_shared";
 
 const numericString = z.union([z.string(), z.number()]).optional();
 
@@ -40,6 +41,7 @@ export function AdminAlimentsPage() {
   const rows = query.data?.data || [];
   const [editing, setEditing] = useState<Aliment | null>(null);
   const [deleting, setDeleting] = useState<Aliment | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     query.setPage(1);
@@ -72,6 +74,7 @@ export function AdminAlimentsPage() {
         </Button>
       }
     >
+      {feedback ? <div className="form-error">{feedback}</div> : null}
       <div className="filter-bar">
         <Input placeholder="Rechercher..." value={search} onChange={(event) => setSearch(event.target.value)} />
       </div>
@@ -83,6 +86,8 @@ export function AdminAlimentsPage() {
         label={deleting?.nom}
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
+        onSuccess={(payload) => setFeedback(payload?.message || "Aliment supprime.")}
+        onError={(error) => setFeedback(error?.message || "Suppression impossible.")}
       />
     </Page>
   );
@@ -108,24 +113,17 @@ function AlimentModal({ aliment, onClose }: { aliment: Aliment | null; onClose: 
   });
   const mutation = useMutation({
     mutationFn: (values: AlimentForm) => {
-      const body: Record<string, unknown> = { ...values };
-      ["calories_kcal", "proteines_g", "glucides_g", "lipides_g", "fibres_g", "sucres_g", "sodium_mg", "cholesterol_mg"].forEach(
-        (key) => {
-          if (body[key] === "" || body[key] === undefined || body[key] === null) {
-            delete body[key];
-          } else {
-            body[key] = Number(body[key]);
-          }
-        }
-      );
       return apiRequest(`/api/aliments${isNew ? "" : `/${aliment?.aliment_id}`}`, {
         method: isNew ? "POST" : "PATCH",
-        body: normalizeForm(body)
+        body: cleanPayload(values, ALIMENT_FIELDS)
       });
     },
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ["/api/aliments"] });
       onClose();
+    },
+    onError: (error: any) => {
+      console.error("Erreur:", error.message);
     }
   });
   return (
@@ -141,10 +139,14 @@ function AlimentModal({ aliment, onClose }: { aliment: Aliment | null; onClose: 
         <Field label="Sucres (g)"><Input type="number" step="0.01" {...form.register("sucres_g")} /></Field>
         <Field label="Sodium (mg)"><Input type="number" step="0.01" {...form.register("sodium_mg")} /></Field>
         <Field label="Cholesterol (mg)"><Input type="number" step="0.01" {...form.register("cholesterol_mg")} /></Field>
-        {mutation.isError ? <div className="form-error">{mutation.error.message}</div> : null}
+        {mutation.isError ? (
+          <div className="form-error">
+            {mutation.error?.message || "Une erreur est survenue lors de l'enregistrement."}
+          </div>
+        ) : null}
         <div className="form-actions">
           <Button variant="secondary" type="button" onClick={onClose}>Annuler</Button>
-          <Button type="submit" disabled={mutation.isPending}>Enregistrer</Button>
+          <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? "..." : "Enregistrer"}</Button>
         </div>
       </form>
     </Modal>

@@ -16,7 +16,8 @@ import { apiRequest } from "@/src/lib/api";
 import { apiList } from "@/src/lib/api";
 import { formatDate, formatNumber } from "@/src/lib/format";
 import type { Organisation, User } from "@/src/types/domain";
-import { Page, normalizeForm } from "@/src/features/admin/pages/_shared";
+import { cleanPayload, ORGANISATION_FIELDS } from "@/src/lib/payload";
+import { Page } from "@/src/features/admin/pages/_shared";
 
 const orgSchema = z.object({
   nom: z.string().min(1),
@@ -90,7 +91,7 @@ function OrganisationForm({ organisation }: { organisation: Organisation }) {
     mutationFn: (values: OrgForm) =>
       apiRequest(`/api/organisations/${organisation.organisation_id}`, {
         method: "PATCH",
-        body: normalizeForm(values)
+        body: cleanPayload(values, ORGANISATION_FIELDS)
       }),
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ["/api/organisations"] });

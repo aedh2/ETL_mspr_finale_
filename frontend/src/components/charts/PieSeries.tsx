@@ -1,6 +1,6 @@
 "use client";
 
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { CHART_PALETTE } from "./palette";
 
 export function PieSeries<T extends Record<string, unknown>>({
@@ -23,8 +23,9 @@ export function PieSeries<T extends Record<string, unknown>>({
   }
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <PieChart>
+      <PieChart margin={{ top: 8, right: 16, left: 16, bottom: 8 }}>
         <Tooltip />
+        <Legend />
         <Pie
           data={data}
           dataKey={dataKey}

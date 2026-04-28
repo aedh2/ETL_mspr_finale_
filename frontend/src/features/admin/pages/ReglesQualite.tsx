@@ -9,6 +9,7 @@ import { Input, Select } from "@/src/components/ui/forms";
 import { useDebouncedValue } from "@/src/hooks/use-debounced-value";
 import { usePagedApi } from "@/src/hooks/use-paged-api";
 import { apiRequest } from "@/src/lib/api";
+import { cleanPayload, REGLE_QUALITE_FIELDS } from "@/src/lib/payload";
 import type { RegleQualite } from "@/src/types/domain";
 import { CrudList, Page } from "./_shared";
 
@@ -35,9 +36,12 @@ export function ReglesQualitePage() {
     mutationFn: (regle: RegleQualite) =>
       apiRequest(`/api/regles-qualite/${regle.regle_id}`, {
         method: "PATCH",
-        body: { actif: !regle.actif }
+        body: cleanPayload({ actif: !regle.actif }, REGLE_QUALITE_FIELDS)
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["/api/regles-qualite"] })
+    onSettled: () => {
+      client.invalidateQueries({ queryKey: ["/api/regles-qualite"] });
+      client.invalidateQueries();
+    }
   });
 
   const columns: Column<RegleQualite>[] = [
@@ -66,10 +70,13 @@ export function ReglesQualitePage() {
 
   return (
     <Page title="Regles qualite" eyebrow="Gouvernance">
+      {toggleMutation.isError ? <div className="form-error">{toggleMutation.error.message}</div> : null}
       <div className="filter-bar">
-        <Input placeholder="Rechercher (code, description)..." value={search} onChange={(event) => setSearch(event.target.value)} />
+        <Input placeholder="Rechercher code, description, entite, champ, type..." value={search} onChange={(event) => setSearch(event.target.value)} />
         <Select value={severite} onChange={(event) => setSeverite(event.target.value)}>
           <option value="">Severite: toutes</option>
+          <option value="AVERT">AVERT</option>
+          <option value="ERREUR">ERREUR</option>
           <option value="INFO">INFO</option>
           <option value="WARNING">WARNING</option>
           <option value="ERROR">ERROR</option>

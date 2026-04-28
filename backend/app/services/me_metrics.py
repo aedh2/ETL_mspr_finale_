@@ -18,10 +18,13 @@ from app.db.models import (
     MesureBiometrique,
     MesureSommeilSante,
     ObjectifUtilisateur,
+    Organisation,
     Plat,
     ProgressionPhoto,
     SeanceEntrainement,
+    Utilisateur,
 )
+from app.modules.resources import media_url
 from app.schemas.me import BIOMETRIE_METRICS, ChartParams, SOMMEIL_METRICS
 
 
@@ -173,10 +176,79 @@ def objectif_actif(db: Session, utilisateur_id: int) -> dict[str, Any] | None:
     return {
         "objectif_id": row.objectif_id,
         "type_objectif": row.type_objectif,
+        "statut_objectif": row.statut_objectif,
         "date_debut": row.date_debut,
         "date_fin": row.date_fin,
         "actif_unique": bool(row.actif_unique),
         "commentaire": row.commentaire,
+    }
+
+
+def latest_progress_photo(
+    db: Session,
+    utilisateur_id: int,
+    preferred_type: str | None = "AFTER",
+) -> dict[str, Any] | None:
+    stmt = (
+        select(ProgressionPhoto)
+        .where(ProgressionPhoto.utilisateur_id == utilisateur_id)
+        .order_by(ProgressionPhoto.prise_le.desc(), ProgressionPhoto.photo_id.desc())
+    )
+    if preferred_type:
+        preferred = db.execute(
+            stmt.where(ProgressionPhoto.type_photo == preferred_type).limit(1)
+        ).scalar_one_or_none()
+        if preferred is not None:
+            return {
+                "photo_id": preferred.photo_id,
+                "objectif_id": preferred.objectif_id,
+                "type_photo": preferred.type_photo,
+                "image_path": preferred.image_path,
+                "image_url": media_url("progression", preferred.image_path),
+                "photo_url": media_url("progression", preferred.image_path),
+                "prise_le": preferred.prise_le,
+                "commentaire": getattr(preferred, "commentaire", None),
+            }
+    row = db.execute(stmt.limit(1)).scalar_one_or_none()
+    if row is None:
+        return None
+    return {
+        "photo_id": row.photo_id,
+        "objectif_id": row.objectif_id,
+        "type_photo": row.type_photo,
+        "image_path": row.image_path,
+        "image_url": media_url("progression", row.image_path),
+        "photo_url": media_url("progression", row.image_path),
+        "prise_le": row.prise_le,
+        "commentaire": getattr(row, "commentaire", None),
+    }
+
+
+def profile_payload(db: Session, user: Utilisateur) -> dict[str, Any]:
+    organisation = None
+    if user.organisation_id:
+        org = db.get(Organisation, user.organisation_id)
+        if org is not None:
+            organisation = {"organisation_id": org.organisation_id, "nom": org.nom}
+    photo = latest_progress_photo(db, user.utilisateur_id, preferred_type="AFTER")
+    return {
+        "utilisateur_id": user.utilisateur_id,
+        "organisation_id": user.organisation_id,
+        "nom_utilisateur": user.nom_utilisateur,
+        "prenom": user.prenom,
+        "nom": user.nom,
+        "email": user.email,
+        "date_naissance": user.date_naissance,
+        "genre": user.genre,
+        "taille_cm": user.taille_cm,
+        "role": user.role,
+        "statut": user.statut,
+        "cree_le": user.cree_le,
+        "modifie_le": user.modifie_le,
+        "organisation": organisation,
+        "organisation_nom": organisation["nom"] if organisation else None,
+        "photo_profil_url": photo["photo_url"] if photo else None,
+        "photo_profil": photo,
     }
 
 

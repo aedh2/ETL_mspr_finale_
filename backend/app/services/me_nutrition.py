@@ -23,6 +23,34 @@ def _serialize_plat(p: Plat) -> dict[str, Any]:
     }
 
 
+def compute_line_from_aliment(
+    aliment: Aliment | None,
+    *,
+    quantite: float | None,
+    unite_quantite: str | None,
+) -> dict[str, float | None]:
+    if aliment is None:
+        return {"calories_kcal": None, "eau_ml": None}
+
+    quantity = float(quantite or 0)
+    unit = (unite_quantite or "").strip().lower()
+    factor = 1.0
+    if quantity > 0:
+        if unit in {"g", "gramme", "grammes", "ml"}:
+            factor = quantity / 100.0
+        elif unit in {"kg", "kilogramme", "kilogrammes", "l"}:
+            factor = quantity * 10.0
+        elif unit in {"portion", "piece", "pieces", "unit", "unite", "unites"}:
+            factor = quantity
+        else:
+            factor = quantity / 100.0 if quantity > 5 else quantity
+
+    return {
+        "calories_kcal": round(float(aliment.calories_kcal or 0) * factor, 2),
+        "eau_ml": None,
+    }
+
+
 def get_plat(db: Session, utilisateur_id: int, plat_id: int) -> dict[str, Any]:
     p = db.get(Plat, plat_id)
     if not p or p.utilisateur_id != utilisateur_id:

@@ -39,7 +39,10 @@ function ResetPasswordInner() {
       await apiRequest("/api/auth/reset-password", {
         method: "POST",
         auth: false,
-        body: { token: values.token, mot_de_passe: values.mot_de_passe }
+        body: {
+          reset_token: values.token,
+          nouveau_mot_de_passe: values.mot_de_passe
+        }
       });
       setDone(true);
     } catch (err) {
